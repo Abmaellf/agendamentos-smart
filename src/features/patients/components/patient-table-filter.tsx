@@ -1,4 +1,4 @@
-import { Grid2X2, RotateCcw, Search } from 'lucide-react'
+import { RotateCcw, Search } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 
 import type {
@@ -8,34 +8,27 @@ import type {
 } from '@/@types/patient'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 
 const ALL = 'ALL'
 
 interface FilterDraft {
   name: string
+  unitId: string
   status: PatientStatus | typeof ALL
-  serviceId: string
 }
 
 function draftFrom(value: PatientFilters): FilterDraft {
   return {
     name: value.name,
+    unitId: value.unitId ?? ALL,
     status: value.status ?? ALL,
-    serviceId: value.serviceId ?? ALL,
   }
 }
 
 export function PatientTableFilter({
   value,
-  services,
-  servicesLoading,
+  units,
+  unitsLoading,
   disabled = false,
   onApply,
   onClear,
@@ -50,20 +43,21 @@ export function PatientTableFilter({
     event.preventDefault()
     onApply({
       name: draft.name.trim(),
+      unitId: draft.unitId === ALL ? undefined : draft.unitId,
       status: draft.status === ALL ? undefined : draft.status,
-      serviceId: draft.serviceId === ALL ? undefined : draft.serviceId,
     })
   }
 
   function handleClear() {
-    setDraft({ name: '', status: ALL, serviceId: ALL })
+    setDraft({ name: '', unitId: ALL, status: ALL })
     onClear()
   }
 
   return (
     <form
+      aria-label="Filtros de pacientes"
       onSubmit={handleSubmit}
-      className="grid gap-3 lg:grid-cols-[minmax(240px,1fr)_minmax(200px,0.7fr)_minmax(220px,0.8fr)_auto_auto]"
+      className="grid gap-3 rounded-xl border bg-white p-4 lg:grid-cols-[minmax(240px,1fr)_minmax(200px,0.7fr)_minmax(180px,0.6fr)_auto_auto]"
     >
       <label className="relative">
         <span className="sr-only">Nome do paciente</span>
@@ -72,6 +66,7 @@ export function PatientTableFilter({
           aria-hidden="true"
         />
         <Input
+          aria-label="Nome do paciente"
           value={draft.name}
           onChange={(event) =>
             setDraft((current) => ({
@@ -85,54 +80,47 @@ export function PatientTableFilter({
         />
       </label>
 
-      <Select
-        value={draft.status}
-        onValueChange={(status) =>
-          setDraft((current) => ({
-            ...current,
-            status: status as PatientStatus | typeof ALL,
-          }))
-        }
-        disabled={disabled}
-      >
-        <SelectTrigger className="h-11 w-full" aria-label="Status do paciente">
-          <SelectValue placeholder="Todos os status" />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL}>Todos os status</SelectItem>
-          <SelectItem value="ATIVO">Ativo</SelectItem>
-          <SelectItem value="EM_ATENDIMENTO">Em atendimento</SelectItem>
-          <SelectItem value="INATIVO">Inativo</SelectItem>
-        </SelectContent>
-      </Select>
-
-      <Select
-        value={draft.serviceId}
-        onValueChange={(serviceId) =>
-          setDraft((current) => ({ ...current, serviceId }))
-        }
-        disabled={disabled || servicesLoading}
-      >
-        <SelectTrigger
-          className="h-11 w-full"
-          aria-label="Serviço principal do paciente"
+      <label className="text-sm">
+        Unidade
+        <select
+          className="mt-1 h-11 w-full rounded-md border bg-background px-3 text-sm"
+          aria-label="Unidade do paciente"
+          value={draft.unitId}
+          onChange={(event) =>
+            setDraft((current) => ({ ...current, unitId: event.target.value }))
+          }
+          disabled={disabled || unitsLoading}
         >
-          <Grid2X2 aria-hidden="true" />
-          <SelectValue
-            placeholder={
-              servicesLoading ? 'Carregando...' : 'Todos os serviços'
-            }
-          />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL}>Todos os serviços</SelectItem>
-          {services.map((service) => (
-            <SelectItem key={service.id} value={service.id}>
-              {service.name}
-            </SelectItem>
+          <option value={ALL}>
+            {unitsLoading ? 'Carregando...' : 'Todas as unidades'}
+          </option>
+          {units.map((unit) => (
+            <option key={unit.id} value={unit.id}>
+              {unit.name}
+            </option>
           ))}
-        </SelectContent>
-      </Select>
+        </select>
+      </label>
+
+      <label className="text-sm">
+        Situação
+        <select
+          className="mt-1 h-11 w-full rounded-md border bg-background px-3 text-sm"
+          aria-label="Situação do paciente"
+          value={draft.status}
+          onChange={(event) =>
+            setDraft((current) => ({
+              ...current,
+              status: event.target.value as PatientStatus | typeof ALL,
+            }))
+          }
+          disabled={disabled}
+        >
+          <option value={ALL}>Todas as situações</option>
+          <option value="ATIVO">Ativo</option>
+          <option value="INATIVO">Inativo</option>
+        </select>
+      </label>
 
       <Button type="submit" variant="secondary" disabled={disabled}>
         <Search aria-hidden="true" />

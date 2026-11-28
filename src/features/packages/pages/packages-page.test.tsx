@@ -57,7 +57,7 @@ describe('PackagesPage', () => {
     expect(screen.getByRole('main')).toHaveClass('overflow-x-hidden')
     expect(screen.getByRole('form', { name: 'Filtros de pacotes' })).toBeVisible()
     expect(await screen.findByText('Fisioterapia 10 sessões')).toBeVisible()
-    expect(screen.getByRole('columnheader', { name: 'Pacote' })).toBeVisible()
+    expect(screen.getByRole('columnheader', { name: 'Nome' })).toBeVisible()
     expect(screen.getByRole('button', { name: 'Detalhes' })).toBeVisible()
     expect(screen.getByText('Total de 11 pacote(s)')).toBeVisible()
     expect(screen.queryByRole('article')).not.toBeInTheDocument()
@@ -210,7 +210,7 @@ describe('PackagesPage', () => {
     expect(screen.getByRole('alert')).toBeVisible()
     expect(
       within(screen.getByRole('main', { hidden: true })).getByRole('columnheader', {
-        name: 'Pacote',
+        name: 'Nome',
         hidden: true,
       }),
     ).toBeInTheDocument()

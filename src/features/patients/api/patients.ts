@@ -1,4 +1,10 @@
-import { CreatePatientInput, PatientListItem, PatientListQuery, PatientListResponse } from "@/@types/patient"
+import type {
+    CreatePatientInput,
+    PatientListItem,
+    PatientListQuery,
+    PatientListResponse,
+    UpdatePatientInput,
+} from '@/@types/patient'
 import { baseApi } from "@/lib/base-api"
 
 interface PageFallback {
@@ -61,14 +67,14 @@ export const patientApi = baseApi.injectEndpoints({
     endpoints: (builder) => ({
 
         getPatientPage: builder.query<PatientListResponse, PatientListQuery>({
-            query: ({ page, size, name, status, serviceId }) => ({
+            query: ({ page, size, name, unitId, status }) => ({
                 url: '/patient/list',
                 params: {
                     page,
                     size,
                     name: name || undefined,
+                    unitId: unitId || undefined,
                     status: status || undefined,
-                    serviceId: serviceId || undefined,
                 },
             }),
             transformResponse: (value, _meta, arg) =>
@@ -88,6 +94,13 @@ export const patientApi = baseApi.injectEndpoints({
                     : [{ type: 'PatientCatalog' as const, id: 'LIST' }],
         }),
 
+        getPatient: builder.query<PatientListItem, string>({
+            query: (id) => ({ url: `/patient/${id}` }),
+            providesTags: (_result, _error, id) => [
+                { type: 'PatientCatalog' as const, id },
+            ],
+        }),
+
         registerPatient: builder.mutation<PatientListItem, CreatePatientInput>({
             query: (data) => ({
                 url: '/patient/save',
@@ -97,7 +110,43 @@ export const patientApi = baseApi.injectEndpoints({
             }),
             invalidatesTags: [{ type: 'PatientCatalog' as const, id: 'LIST' }],
         }),
+
+        updatePatient: builder.mutation<
+            PatientListItem,
+            { id: string; data: UpdatePatientInput }
+        >({
+            query: ({ id, data }) => ({
+                url: `/patient/${id}`,
+                method: 'PATCH',
+                data,
+            }),
+            invalidatesTags: (_result, _error, { id }) => [
+                { type: 'PatientCatalog' as const, id: 'LIST' },
+                { type: 'PatientCatalog' as const, id },
+            ],
+        }),
+
+        updatePatientStatus: builder.mutation<
+            PatientListItem,
+            { id: string; active: boolean }
+        >({
+            query: ({ id, active }) => ({
+                url: `/patient/${id}/status`,
+                method: 'PATCH',
+                data: { active },
+            }),
+            invalidatesTags: (_result, _error, { id }) => [
+                { type: 'PatientCatalog' as const, id: 'LIST' },
+                { type: 'PatientCatalog' as const, id },
+            ],
+        }),
     }),
 })
 
-export const { useGetPatientPageQuery, useRegisterPatientMutation } = patientApi
+export const {
+    useGetPatientPageQuery,
+    useGetPatientQuery,
+    useRegisterPatientMutation,
+    useUpdatePatientMutation,
+    useUpdatePatientStatusMutation,
+} = patientApi

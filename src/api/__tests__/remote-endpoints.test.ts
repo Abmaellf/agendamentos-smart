@@ -5,7 +5,7 @@ import { profileApi } from '@/api/get-profile'
 import { patientApi } from '@/features/patients/api/patients'
 import { signInApi } from '@/api/sign-in'
 import { createTestStore } from '@/test/render'
-import { server } from '@/test/server'
+import { apiScenario, server } from '@/test/server'
 
 describe('endpoints remotos legados', () => {
   it('mantém o GET de perfil e a tag de perfil', async () => {
@@ -84,5 +84,67 @@ describe('endpoints remotos legados', () => {
     ).resolves.toEqual({})
     expect(body).toEqual({ name: 'Ana', unitIds: [] })
     expect(contentType).toContain('application/json')
+  })
+
+  it('envia filtros e consome detalhe, edição e situação do paciente', async () => {
+    const store = createTestStore()
+
+    await expect(
+      store.dispatch(
+        patientApi.endpoints.getPatientPage.initiate({
+          page: 0,
+          size: 5,
+          name: 'Ana',
+          unitId: 'unit-a',
+          status: 'ATIVO',
+        }),
+      ).unwrap(),
+    ).resolves.toMatchObject({ content: [{ id: 'patient-a' }] })
+
+    const patientQuery =
+      apiScenario.patientQueries[apiScenario.patientQueries.length - 1]
+    expect(patientQuery?.get('page')).toBe('0')
+    expect(patientQuery?.get('size')).toBe('5')
+    expect(patientQuery?.get('name')).toBe('Ana')
+    expect(patientQuery?.get('unitId')).toBe('unit-a')
+    expect(patientQuery?.get('status')).toBe('ATIVO')
+
+    await expect(
+      store.dispatch(patientApi.endpoints.getPatient.initiate('patient-a')).unwrap(),
+    ).resolves.toMatchObject({ id: 'patient-a', status: 'ATIVO' })
+
+    await expect(
+      store.dispatch(
+        patientApi.endpoints.updatePatient.initiate({
+          id: 'patient-a',
+          data: { name: 'Ana Editada', unitIds: ['unit-a'] },
+        }),
+      ).unwrap(),
+    ).resolves.toMatchObject({ id: 'patient-a', name: 'Ana Editada' })
+    expect(
+      apiScenario.patientUpdateRequests[
+        apiScenario.patientUpdateRequests.length - 1
+      ],
+    ).toEqual({
+      id: 'patient-a',
+      payload: { name: 'Ana Editada', unitIds: ['unit-a'] },
+    })
+
+    await expect(
+      store.dispatch(
+        patientApi.endpoints.updatePatientStatus.initiate({
+          id: 'patient-a',
+          active: false,
+        }),
+      ).unwrap(),
+    ).resolves.toMatchObject({ id: 'patient-a', status: 'INATIVO' })
+    expect(
+      apiScenario.patientStatusUpdateRequests[
+        apiScenario.patientStatusUpdateRequests.length - 1
+      ],
+    ).toEqual({
+      id: 'patient-a',
+      active: false,
+    })
   })
 })

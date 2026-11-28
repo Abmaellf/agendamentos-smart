@@ -51,17 +51,15 @@ A apresentação foi dividida em componentes da própria feature:
 
 - `PackageTableFilter`: rascunho e aplicação/limpeza dos filtros;
 - `PackageTable`: tabela mestre, seleção e ações administrativas;
-- `PackagePagination`: navegação baseada nos metadados da página;
 - `PackageDetailPanel`: detalhe do pacote em diálogo modal responsivo, com foco
   acessível e ações administrativas;
 - `PackageFormModal`: criação e edição no mesmo formulário modal.
 
-As páginas de pacientes e pacotes compartilham somente shells visuais em
-`src/components/page-shell.tsx` e `src/components/data-table-shell.tsx`:
-`PageContainer`, `PageHeader` e `DataTableCard`. Esses componentes recebem
-conteúdo e ações por propriedades, não consultam API e não carregam regras de
-pacote; filtros, tabela, paginação, detalhe e formulário continuam específicos
-da feature.
+`PackageTable` usa `ConfigurableDataTable` de `src/components`, configurando
+as colunas `Nome`, `Serviço`, `Unidade`, `Sessões`, `Frequência`, `Valor`,
+`Situação` e `Ações`. O componente comum fornece estrutura, estados,
+seleção, overflow e paginação sem consultar API ou carregar regras de pacote;
+filtros, detalhe, formulário e mutations continuam específicos da feature.
 
 A tela comunica carregamento inicial e atualização, erro com tentativa
 novamente, estado vazio, seleção ativa e ações nomeadas. A gestão continua

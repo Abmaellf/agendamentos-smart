@@ -2,8 +2,8 @@
 
 ## Objetivo
 
-Concentrar a listagem paginada, filtros remotos, cadastro e apresentação de
-pacientes. A rota pública da feature permanece `/paciente`.
+Concentrar a listagem paginada, filtros remotos, cadastro e manutenção
+administrativa de pacientes. A rota pública da feature permanece `/paciente`.
 
 ## Estrutura
 
@@ -12,12 +12,12 @@ patients/
 ├── api/
 │   └── patients.ts
 ├── components/
-│   ├── patient-form-modal.tsx
+│   ├── add-patient-modal.tsx
+│   ├── edit-patient-modal.tsx
 │   ├── patient-detail-modal.tsx
-│   ├── pagination.tsx
 │   ├── patient-status-badge.tsx
 │   ├── patient-table-filter.tsx
-│   └── patient-table-rows.tsx
+│   └── patient-table.tsx
 ├── model/
 │   └── patient-errors.ts
 ├── pages/
@@ -28,34 +28,52 @@ patients/
 └── README.md
 ```
 
-## Fluxos
+## Contratos
 
-- listagem → `GET /patient/list` via RTK Query;
-- filtros/paginação → parâmetros `name`, `status`, `serviceId`, `page`, `size`;
-- cadastro → `POST /patient/save` com `name` e `unitIds`;
-- sucesso de cadastro → invalidação de `PatientCatalog/LIST`;
-- sessão/unidades/serviços → hooks de catálogo compartilhados com agenda.
+| Operação | Endpoint |
+| --- | --- |
+| Listar e filtrar | `GET /patient/list?page&size&name&unitId&status` |
+| Detalhar | `GET /patient/{id}` |
+| Cadastrar | `POST /patient/save` |
+| Editar | `PATCH /patient/{id}` com `name` e `unitIds` |
+| Alterar situação | `PATCH /patient/{id}/status` com `active` |
 
-A composição da página usa `PageContainer`, `PageHeader` e `DataTableCard` de
-`src/components` para o resumo, o container responsivo e a superfície da
-listagem. Esses shells são apenas visuais; não conhecem paciente, tenant,
-papel ou endpoints. O detalhe é específico da feature e usa os dados
-autorizados já retornados pela listagem.
+Não existe `DELETE` físico. A inativação é reversível, mantém o registro e
+permite consultar `status=INATIVO`. A API continua responsável por tenant,
+clínica, unidade e papel; o frontend apenas apresenta os controles autorizados.
 
-## Regras de vínculo
+## Listagem e filtros
 
-- a clínica é derivada e autorizada pelo backend;
-- `BASIC` usa exclusivamente `activeUnitId` da sessão;
-- `ADMIN` escolhe uma ou mais unidades do catálogo autorizado;
-- controles do frontend não substituem autorização do backend.
+`Patient` usa `ConfigurableDataTable` de `src/components` com as colunas
+`Nome`, `Unidade`, `Situação` e `Ações`. Código e data de cadastro ficam no
+detalhe; a grade não exibe serviço, frequência, sessões ou valor. O catálogo
+de unidades autorizado resolve `unitIds` em nomes e usa `—` quando um ID não
+pode ser resolvido sem ampliar o escopo.
 
-## Ausência de dados
+Os filtros são `Nome`, `Unidade` e `Situação`. A situação aceita somente
+`ATIVO` e `INATIVO`; `EM_ATENDIMENTO` não faz parte do contrato desta feature.
+Aplicar ou limpar filtros retorna à primeira página, e a consulta envia
+somente parâmetros suportados pela API.
 
-`status` e `principalService` podem ser nulos enquanto o backend não tiver uma
-fonte de domínio confiável. A tela apresenta `—` e nunca usa valores fixos.
+Para `ADMIN`, a unidade pode ser selecionada entre as unidades autorizadas da
+clínica. Para `BASIC`, o filtro é restrito à `activeUnitId` da sessão. Essa
+restrição visual não substitui a validação server-side.
 
-## Limites atuais
+## Ações
 
-O detalhe visual é aberto em modal com os campos disponíveis na listagem.
-Edição e desativação permanecem desabilitadas até existirem contratos HTTP,
-autorização e testes próprios.
+- seleção da linha ou `Detalhes` abre `GET /patient/{id}`;
+- `ADMIN` pode editar nome/unidades pelo `PATCH` correspondente;
+- `ADMIN` pode ativar/inativar pelo `PATCH /status`;
+- `BASIC` consulta o detalhe, mas não recebe controles de mutação;
+- falhas remotas preservam filtros, página e dados anteriores, sem simular
+  sucesso.
+
+O cadastro existente continua em `POST /patient/save` e invalida a lista após
+sucesso. O backend é a autoridade final para todas as operações.
+
+## Verificação
+
+Os testes de integração cobrem colunas, filtros de nome/unidade/situação,
+paginação, vazio, erro recuperável, detalhe, foco, edição, situação e
+restrição de mutações para BASIC. Os testes de API cobrem a normalização do
+envelope e os contratos remotos de cadastro e manutenção.

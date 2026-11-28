@@ -49,6 +49,10 @@ interface ApiScenario {
   patientCreateErrorCode: string | null
   patientCreateNetworkError: boolean
   patientCreateRequests: Record<string, unknown>[]
+  patientUpdateErrorCode: string | null
+  patientUpdateRequests: { id: string; payload: Record<string, unknown> }[]
+  patientStatusUpdateErrorCode: string | null
+  patientStatusUpdateRequests: { id: string; active: boolean }[]
   patientQueries: URLSearchParams[]
   appointmentPatientQueries: URLSearchParams[]
   createdPatient: TestPatientListItem
@@ -98,6 +102,10 @@ function initialScenario(): ApiScenario {
     patientCreateErrorCode: null,
     patientCreateNetworkError: false,
     patientCreateRequests: [],
+    patientUpdateErrorCode: null,
+    patientUpdateRequests: [],
+    patientStatusUpdateErrorCode: null,
+    patientStatusUpdateRequests: [],
     patientQueries: [],
     appointmentPatientQueries: [],
     createdPatient,
@@ -161,16 +169,15 @@ async function patientListResponse(request: Request) {
   const size = Math.max(Number(searchParams.get('size') ?? 5), 1)
   const name = searchParams.get('name')?.trim().toLocaleLowerCase('pt-BR')
   const status = searchParams.get('status')
-  const serviceId = searchParams.get('serviceId')
+  const unitId = searchParams.get('unitId')
   const allPatients = apiScenario.catalogs.patients as PatientListItem[]
   const filtered = allPatients.filter((patient) => {
     const matchesName =
       !name || patient.name.toLocaleLowerCase('pt-BR').includes(name)
     const matchesStatus = !status || patient.status === status
-    const matchesService =
-      !serviceId || patient.principalService?.id === serviceId
+    const matchesUnit = !unitId || patient.unitIds.includes(unitId)
 
-    return matchesName && matchesStatus && matchesService
+    return matchesName && matchesStatus && matchesUnit
   })
 
   if (apiScenario.collectionResponse === 'array') {
@@ -235,12 +242,26 @@ function patientErrorStatus(code: string) {
       return 400
     case 'CLINIC_ACCESS_DENIED':
     case 'UNIT_ACCESS_DENIED':
+    case 'PATIENT_FORBIDDEN':
       return 403
     case 'TENANT_RESOURCE_NOT_FOUND':
       return 404
     default:
       return 409
   }
+}
+
+function patientById(id: string) {
+  return (apiScenario.catalogs.patients as TestPatientListItem[]).find(
+    (patient) => patient.id === id,
+  )
+}
+
+function replacePatient(id: string, patient: TestPatientListItem) {
+  const patients = apiScenario.catalogs.patients as TestPatientListItem[]
+  const index = patients.findIndex((item) => item.id === id)
+  if (index >= 0) patients[index] = patient
+  return index
 }
 
 const handlers = [
@@ -279,6 +300,16 @@ const handlers = [
   http.get('http://localhost:8080/patient/list', ({ request }) =>
     patientListResponse(request),
   ),
+  http.get('http://localhost:8080/patient/:id', ({ params }) => {
+    const patient = patientById(String(params.id))
+
+    return patient
+      ? HttpResponse.json(patient)
+      : HttpResponse.json(
+          { code: 'TENANT_RESOURCE_NOT_FOUND', message: 'Cadastro não encontrado' },
+          { status: 404 },
+        )
+  }),
   http.get('http://localhost:8080/api/patients', ({ request }) =>
     appointmentPatientCatalogResponse(request),
   ),
@@ -315,6 +346,77 @@ const handlers = [
     apiScenario.catalogs.patients.push(response)
     return HttpResponse.json(response, { status: 201 })
   }),
+  http.patch('http://localhost:8080/patient/:id', async ({ params, request }) => {
+    const id = String(params.id)
+    const payload = (await request.json()) as Record<string, unknown>
+    apiScenario.patientUpdateRequests.push({ id, payload })
+
+    if (apiScenario.patientUpdateErrorCode) {
+      return HttpResponse.json(
+        {
+          code: apiScenario.patientUpdateErrorCode,
+          message: 'Atualização recusada pelo domínio',
+          fieldErrors: {},
+        },
+        { status: patientErrorStatus(apiScenario.patientUpdateErrorCode) },
+      )
+    }
+
+    const current = patientById(id)
+    if (!current) {
+      return HttpResponse.json(
+        { code: 'TENANT_RESOURCE_NOT_FOUND', message: 'Cadastro não encontrado' },
+        { status: 404 },
+      )
+    }
+
+    const updated: TestPatientListItem = {
+      ...current,
+      name: String(payload.name),
+      unitIds: Array.isArray(payload.unitIds)
+        ? payload.unitIds.map(String)
+        : current.unitIds,
+    }
+    replacePatient(id, updated)
+    return HttpResponse.json(updated)
+  }),
+  http.patch(
+    'http://localhost:8080/patient/:id/status',
+    async ({ params, request }) => {
+      const id = String(params.id)
+      const payload = (await request.json()) as { active?: boolean }
+      apiScenario.patientStatusUpdateRequests.push({
+        id,
+        active: Boolean(payload.active),
+      })
+
+      if (apiScenario.patientStatusUpdateErrorCode) {
+        return HttpResponse.json(
+          {
+            code: apiScenario.patientStatusUpdateErrorCode,
+            message: 'Alteração de situação recusada pelo domínio',
+            fieldErrors: {},
+          },
+          { status: patientErrorStatus(apiScenario.patientStatusUpdateErrorCode) },
+        )
+      }
+
+      const current = patientById(id)
+      if (!current) {
+        return HttpResponse.json(
+          { code: 'TENANT_RESOURCE_NOT_FOUND', message: 'Cadastro não encontrado' },
+          { status: 404 },
+        )
+      }
+
+      const updated: TestPatientListItem = {
+        ...current,
+        status: payload.active ? 'ATIVO' : 'INATIVO',
+      }
+      replacePatient(id, updated)
+      return HttpResponse.json(updated)
+    },
+  ),
   http.get('http://localhost:8080/api/units', () => catalogResponse('units')),
   http.get('http://localhost:8080/api/service-packages', () =>
     HttpResponse.json({ content: [] }),
