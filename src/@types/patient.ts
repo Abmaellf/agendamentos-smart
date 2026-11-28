@@ -1,4 +1,4 @@
-export type PatientStatus = 'ATIVO' | 'INATIVO' | 'EM_ATENDIMENTO'
+export type PatientStatus = 'ATIVO' | 'INATIVO'
 
 export interface PatientPrincipalService {
   id: string
@@ -29,22 +29,27 @@ export interface PatientListQuery {
   page: number
   size: number
   name?: string
+  unitId?: string
   status?: PatientStatus
-  serviceId?: string
 }
 
 export interface PatientFilters {
   name: string
+  unitId?: string
   status?: PatientStatus
-  serviceId?: string
 }
 
-export interface PatientServiceOption {
+export interface PatientUnitOption {
   id: string
   name: string
 }
 
 export interface CreatePatientInput {
+  name: string
+  unitIds: string[]
+}
+
+export interface UpdatePatientInput {
   name: string
   unitIds: string[]
 }
@@ -56,8 +61,8 @@ export interface CreatePatientFormValues {
 
 export interface PatientTableFilterProps {
   value: PatientFilters
-  services: PatientServiceOption[]
-  servicesLoading: boolean
+  units: PatientUnitOption[]
+  unitsLoading: boolean
   disabled?: boolean
   onApply: (filters: PatientFilters) => void
   onClear: () => void
@@ -66,15 +71,20 @@ export interface PatientTableFilterProps {
 export interface PatientTableRowsProps {
   patient: PatientListItem
   selected?: boolean
-  onSelect: (patient: PatientListItem, trigger: HTMLElement) => void
+  onSelect: (patient: PatientListItem, trigger?: HTMLElement) => void
 }
 
 export interface PatientTableProps {
   patients: PatientListItem[]
+  unitNames: ReadonlyMap<string, string>
   selectedId?: string | null
   isLoading?: boolean
   isFetching?: boolean
-  onSelect: (patient: PatientListItem, trigger: HTMLElement) => void
+  statusUpdating?: boolean
+  canManage?: boolean
+  onEdit: (patient: PatientListItem, trigger: HTMLElement) => void
+  onToggleStatus: (patient: PatientListItem) => void
+  onSelect: (patient: PatientListItem, trigger?: HTMLElement) => void
 }
 
 export interface PaginationProps {

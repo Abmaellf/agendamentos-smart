@@ -10,13 +10,21 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { Skeleton } from '@/components/ui/skeleton'
 
 import { PatientStatusBadge } from './patients-status-badge'
 
 interface PatientDetailModalProps {
   open: boolean
   patient: PatientListItem | null
+  unitNames: ReadonlyMap<string, string>
+  isLoading?: boolean
+  isError?: boolean
+  statusUpdating?: boolean
+  canManage?: boolean
   onOpenChange: (open: boolean) => void
+  onEdit: (patient: PatientListItem, trigger: HTMLElement) => void
+  onToggleStatus: (patient: PatientListItem) => void
 }
 
 function formatDate(value: string) {
@@ -27,10 +35,25 @@ function formatDate(value: string) {
   return new Intl.DateTimeFormat('pt-BR').format(date)
 }
 
+function unitLabel(unitIds: string[], unitNames: ReadonlyMap<string, string>) {
+  const names = unitIds
+    .map((unitId) => unitNames.get(unitId))
+    .filter((name): name is string => Boolean(name))
+
+  return names.length ? names.join(', ') : '—'
+}
+
 export function PatientDetailModal({
   open,
   patient,
+  unitNames,
+  isLoading = false,
+  isError = false,
+  statusUpdating = false,
+  canManage = false,
   onOpenChange,
+  onEdit,
+  onToggleStatus,
 }: PatientDetailModalProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -59,7 +82,22 @@ export function PatientDetailModal({
           </div>
         </DialogHeader>
 
-        {patient ? (
+        {isLoading ? (
+          <div className="mt-2 space-y-3" role="status">
+            <span className="sr-only">Carregando detalhe do paciente...</span>
+            <Skeleton className="h-5 w-3/4" />
+            <Skeleton className="h-5 w-1/2" />
+            <Skeleton className="h-20 w-full" />
+          </div>
+        ) : null}
+
+        {isError ? (
+          <p className="mt-2 text-sm text-destructive" role="alert">
+            Não foi possível carregar o detalhe deste paciente.
+          </p>
+        ) : null}
+
+        {!isLoading && !isError && patient ? (
           <div className="space-y-5">
             <dl className="grid gap-4 text-sm sm:grid-cols-2">
               <div>
@@ -69,7 +107,7 @@ export function PatientDetailModal({
                 </dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Status</dt>
+                <dt className="text-muted-foreground">Situação</dt>
                 <dd>
                   <PatientStatusBadge status={patient.status} />
                 </dd>
@@ -79,22 +117,33 @@ export function PatientDetailModal({
                 <dd className="font-medium">{formatDate(patient.createdAt)}</dd>
               </div>
               <div>
-                <dt className="text-muted-foreground">Serviço principal</dt>
-                <dd className="font-medium">
-                  {patient.principalService?.name ?? '—'}
-                </dd>
-              </div>
-              <div>
                 <dt className="text-muted-foreground">Unidades vinculadas</dt>
                 <dd className="font-medium">
-                  {patient.unitIds.length
-                    ? `${patient.unitIds.length} unidade(s)`
-                    : '—'}
+                  {unitLabel(patient.unitIds, unitNames)}
                 </dd>
               </div>
             </dl>
 
-            <div className="flex justify-end border-t pt-4">
+            <div className="flex flex-wrap gap-2 border-t pt-4">
+              {canManage ? (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={(event) => onEdit(patient, event.currentTarget)}
+                  >
+                    Editar paciente
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={statusUpdating}
+                    onClick={() => onToggleStatus(patient)}
+                  >
+                    {patient.status === 'ATIVO' ? 'Inativar' : 'Ativar'} paciente
+                  </Button>
+                </>
+              ) : null}
               <DialogClose asChild>
                 <Button type="button" variant="outline">
                   Fechar

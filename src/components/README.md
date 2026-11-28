@@ -14,7 +14,8 @@ Reunir elementos visuais reutilizados por layouts e páginas, além de component
 | `form-field.tsx`      | Rótulo, controle e erro acessíveis   | Ativo                       |
 | `searchable-select.tsx` | Combobox local para catálogos       | Ativo                       |
 | `page-shell.tsx`      | Container e resumo visual de páginas | Ativo                       |
-| `data-table-shell.tsx` | Superfície visual para tabelas e rodapé | Ativo                    |
+| `data-table.tsx`     | Tabela configurável, estados e paginação | Ativo                    |
+| `data-table-shell.tsx` | Superfície visual legada para tabelas e rodapé | Mantido por compatibilidade |
 | `Card`                | Cartões antigos da agenda            | Legado sem consumidor       |
 | `WeekDate`            | Rótulos antigos dos dias úteis       | Legado sem consumidor       |
 | `nav-link.tsx`        | Link com estado atual                | Órfão                       |
@@ -55,12 +56,20 @@ Reunir elementos visuais reutilizados por layouts e páginas, além de component
 - `data-table-shell.tsx`: `DataTableCard` padroniza a superfície da listagem,
   borda, raio, sombra, overflow e slot de rodapé. Não conhece colunas, dados,
   paginação, API, tenant ou papel de usuário;
+- `data-table.tsx`: `ConfigurableDataTable` recebe linhas, chave estável,
+  colunas com `label` e renderizador, seleção, estados remotos e paginação com
+  rótulo de total configurável. A feature fornece as colunas de domínio e os
+  botões de ação; o componente não consulta API, resolve filtros, autoriza
+  operações ou conhece tenant/papel. Filtros permanecem slots específicos das
+  features porque seus campos e contratos não são iguais;
 - `features/appointments/pages/appointments-page.tsx`: fonte da grade semanal;
 - `ui/`: base visual da maioria dos formulários.
 
 ## Regras próprias do módulo
 
 - Componentes compartilhados devem ser predominantemente visuais; regras de agenda, autorização e persistência entram por propriedades/hooks tipados.
+- `ConfigurableDataTable` deve receber renderizadores e callbacks tipados, sem
+  importar tipos ou APIs de pacientes, pacotes ou agenda.
 - Shells de página e tabela devem permanecer apresentacionais, não consultar
   API e não importar módulos de domínio; estado, callbacks e autorização ficam
   nas features consumidoras.

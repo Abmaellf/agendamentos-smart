@@ -46,7 +46,7 @@ export const patientListItems: TestPatientListItem[] = [
         tenantId: 'tenant-a',
         unitIds: ['unit-a'],
         createdAt: '2025-10-21T12:00:00.000Z',
-        status: 'EM_ATENDIMENTO',
+        status: 'INATIVO',
         principalService: null,
     },
     {
@@ -57,7 +57,7 @@ export const patientListItems: TestPatientListItem[] = [
         tenantId: 'tenant-a',
         unitIds: ['unit-a'],
         createdAt: '2025-10-21T12:00:00.000Z',
-        status: null,
+        status: 'ATIVO',
         principalService: null,
     },
 ]
@@ -70,6 +70,6 @@ export const createdPatient: TestPatientListItem = {
     tenantId: 'tenant-a',
     unitIds: ['unit-a'],
     createdAt: '2026-11-17T12:00:00.000Z',
-    status: null,
+    status: 'ATIVO',
     principalService: null,
 }

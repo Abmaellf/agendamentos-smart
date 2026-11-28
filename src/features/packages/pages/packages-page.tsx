@@ -13,7 +13,6 @@ import {
   useGetUnitsQuery,
 } from '@/features/appointments/api/appointments'
 import { Button } from '@/components/ui/button'
-import { DataTableCard } from '@/components/data-table-shell'
 import { PageContainer, PageHeader } from '@/components/page-shell'
 
 import {
@@ -27,7 +26,6 @@ import {
 } from '../api/packages'
 import { PackageDetailPanel } from '../components/package-detail-panel'
 import { PackageFormModal } from '../components/package-form-modal'
-import { PackagePagination } from '../components/package-pagination'
 import { PackageTable } from '../components/package-table'
 import { PackageTableFilter } from '../components/package-table-filter'
 import {
@@ -254,30 +252,25 @@ export function PackagesPage() {
           </p>
         ) : null}
 
-        <DataTableCard
-          ariaLabel="Lista de pacotes"
-          footer={
-            <PackagePagination
-              page={packages.data?.page ?? page}
-              totalPages={packages.data?.totalPages ?? 0}
-              totalElements={packages.data?.totalElements ?? 0}
-              last={packages.data?.last ?? true}
-              disabled={packages.isFetching}
-              onPageChange={(nextPage) => setPage(Math.max(nextPage, 0))}
-            />
-          }
-        >
-          <PackageTable
-            items={items}
-            selectedId={selectedId}
-            isLoading={packages.isLoading}
-            isFetching={packages.isFetching}
-            statusUpdating={changeStatusState.isLoading}
-            onSelect={selectPackage}
-            onEdit={openEditModal}
-            onToggleStatus={(item) => void toggleStatus(item)}
-          />
-        </DataTableCard>
+        <PackageTable
+          items={items}
+          selectedId={selectedId}
+          isLoading={packages.isLoading}
+          isFetching={packages.isFetching}
+          statusUpdating={changeStatusState.isLoading}
+          onSelect={selectPackage}
+          onEdit={openEditModal}
+          onToggleStatus={(item) => void toggleStatus(item)}
+          pagination={{
+            page: packages.data?.page ?? page,
+            totalPages: packages.data?.totalPages ?? 0,
+            totalElements: packages.data?.totalElements ?? 0,
+            last: packages.data?.last ?? true,
+            disabled: packages.isFetching,
+            entityLabel: 'pacote(s)',
+            onPageChange: (nextPage) => setPage(Math.max(nextPage, 0)),
+          }}
+        />
 
         <PackageDetailPanel
           open={detailOpen}
