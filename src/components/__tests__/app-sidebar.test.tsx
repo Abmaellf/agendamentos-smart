@@ -58,6 +58,11 @@ describe('AppSidebar', () => {
       'href',
       '/paciente',
     )
+    expect(
+      screen.getByRole('link', {
+        name: 'Importar pacientes e agendamentos',
+      }),
+    ).toHaveAttribute('href', '/imports/patients-appointments')
     expect(screen.getByRole('link', { name: 'Profissionais' })).toHaveAttribute(
       'href',
       '/doctor',
@@ -77,6 +82,18 @@ describe('AppSidebar', () => {
       'aria-current',
       'page',
     )
+  })
+
+  it('marca a importação como destino ativo', () => {
+    renderWithProviders(<AppSidebar variant="desktop" />, {
+      route: '/imports/patients-appointments',
+    })
+
+    expect(
+      screen.getByRole('link', {
+        name: 'Importar pacientes e agendamentos',
+      }),
+    ).toHaveAttribute('aria-current', 'page')
   })
 
   it('recolhe a sidebar desktop mantendo os ícones e permite expandi-la novamente', async () => {
@@ -208,13 +225,17 @@ describe('AppSidebar', () => {
       within(informationCard).queryByRole('button'),
     ).not.toBeInTheDocument()
 
-    await user.click(within(dialog).getByRole('link', { name: 'Agenda' }))
+    await user.click(
+      within(dialog).getByRole('link', {
+        name: 'Importar pacientes e agendamentos',
+      }),
+    )
 
     expect(
       screen.queryByRole('dialog', { name: /menu lateral/i }),
     ).not.toBeInTheDocument()
     expect(screen.getByTestId('current-path')).toHaveTextContent(
-      '/appointments',
+      '/imports/patients-appointments',
     )
   })
 })

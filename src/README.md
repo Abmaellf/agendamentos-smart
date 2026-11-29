@@ -10,12 +10,14 @@ Concentrar a SPA React: bootstrap, providers, rotas, páginas, integração HTTP
 - compor providers globais;
 - declarar rotas públicas e internas;
 - montar a casca interna com topbar compartilhado, menu lateral responsivo, modo desktop recolhível para ícones e destinos explicitamente indisponíveis;
-- oferecer telas de autenticação, agenda, pacientes, Serviços oferecidos,
-  pacotes e placeholders de profissional/configuração;
+- oferecer telas de autenticação, agenda, pacientes, importação administrativa
+  de pacientes/agendamentos, Serviços oferecidos, pacotes e placeholders de
+  profissional/configuração;
 - integrar com a API definida por `VITE_API_URL`.
 
 O código de domínio fica em `src/features/`; atualmente `appointments`,
-`session`, `patients`, `packages` e `services` possuem fronteiras próprias.
+`session`, `patients`, `imports`, `packages` e `services` possuem fronteiras
+próprias.
 `src/page/`, `src/api/` e `src/context/` conservam somente módulos legados ainda
 não migrados.
 
@@ -30,6 +32,8 @@ não migrados.
 - `main.tsx`: entrada do bundle e montagem de `App`;
 - `App.tsx`: composição de cookies, contexto, store RTK, roteador, metadados e notificações;
 - `Router.tsx`: entrada de navegação para todas as páginas e para a casca interna com `AppTopbar`/`AppSidebar`;
+- `/imports/patients-appointments`: upload administrativo de XLSX processado
+  pela API, com defaults e resumo por linha;
 - `env.ts`: validação antecipada da URL da API;
 - `globals.css`: estilos Tailwind efetivamente carregados.
 
@@ -55,6 +59,8 @@ Fluxo principal: `main.tsx` → `App.tsx` → providers → `Router.tsx` → `Ap
 - Dados de clínica devem ser isolados por `tenantId`; fluxos operacionais devem aceitar `unitId`, usando a unidade padrão no primeiro MVP.
 - Rotas internas exigirão sessão válida, e-mail confirmado e troca da senha temporária antes do uso normal.
 - Permissões de `ADMIN` e `BASIC` controlam a interface, mas também precisam ser verificadas pelo adaptador/API.
+- Importações validam extensão e tamanho no navegador somente como conveniência;
+  autorização, tenant, formato e integridade permanecem server-side.
 - Estado remoto deve passar por endpoints tipados do RTK Query; componentes e páginas não devem acessar Axios nem o arquivo de mock diretamente.
 - Entidades e estados de agendamento devem possuir contratos canônicos, sem strings ou formas redefinidas por tela.
 - A navegação interna usa marca textual e CSS no `AppSidebar`; esta change não adiciona nem importa assets de marca locais.

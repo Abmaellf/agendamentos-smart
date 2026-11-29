@@ -29,6 +29,7 @@ permanece em `src/lib`; contratos de domínio compartilhados permanecem em
 | --------------- | ---------------------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------- |
 | `appointments`  | Implementado parcialmente    | `src/features/appointments`  | Referência estrutural; sem migração funcional                                                             |
 | `patients`      | Implementado no escopo atual | `src/features/patients`      | Listagem, filtros, paginação e cadastro com vínculo de unidades                                           |
+| `imports`       | Implementado no escopo atual | `src/features/imports`       | Upload administrativo de XLSX `ZENFISIO`, defaults visíveis e resumo parcial por linha                    |
 | `session`       | Contrato parcial             | `src/features/session`       | Preservar modelo existente; `activeUnitId` inicializa controles BASIC sem substituir a autorização da API |
 | `professionals` | Planejado                    | `src/features/professionals` | Não criar fluxo nesta change                                                                              |
 | `services`      | Implementado no frontend    | `src/features/services`      | CRUD administrativo de Serviços oferecidos; API externa e integridade referencial permanecem dependências |
@@ -58,6 +59,9 @@ por um único consumidor podem permanecer locais.
 A feature de pacientes usa uma única integração RTK Query. O contexto remoto e
 o endpoint legado `POST patients` foram removidos. Edição, detalhe e
 desativação continuam planejados para changes específicas.
+`imports` envia o XLSX ao backend e não interpreta células no navegador. O
+controle visual para `ADMIN` não substitui autenticação, isolamento de tenant,
+validação do arquivo ou regras de idempotência da API.
 Unificação de cadastro, edição, desativação,
 paginação real e autorização continuam dependendo de changes funcionais
 próprias.

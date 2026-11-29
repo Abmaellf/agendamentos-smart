@@ -3,6 +3,7 @@ import {
   ChartNoAxesCombined,
   CircleDollarSign,
   CircleHelp,
+  FileUp,
   Home,
   Settings,
   Stethoscope,
@@ -55,6 +56,12 @@ export const sidebarNavigationItems: SidebarNavigationItem[] = [
     label: 'Pacientes',
     icon: UsersRound,
     to: '/paciente',
+    availability: 'available',
+  },
+  {
+    label: 'Importar pacientes e agendamentos',
+    icon: FileUp,
+    to: '/imports/patients-appointments',
     availability: 'available',
   },
   {
