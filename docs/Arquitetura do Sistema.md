@@ -62,6 +62,8 @@ componentes, página e testes no mesmo limite de feature.
 | `/sign-up`       | `AuthLayout` | `SignUp`           | Formulário visual; não registra usuário            |
 | `/appointments`  | `AppLayout`  | `AppointmentsPage` | Agenda semanal integrada à API e criação manual    |
 | `/paciente`      | `AppLayout`  | `Patient`          | Lista e duas implementações de criação de paciente |
+| `/services/offerings` | `AppLayout` | `ServicesPage` | CRUD administrativo de Serviços oferecidos para `ADMIN` |
+| `/services/packages` | `AppLayout` | `PackagesPage` | Gestão administrativa de pacotes para `ADMIN`       |
 | `/doctor`        | `AppLayout`  | `Doctor`           | Página mínima, sem fluxo funcional                 |
 | `/configuration` | `AppLayout`  | `Configuration`    | Página vazia                                       |
 
@@ -75,6 +77,8 @@ Não existe rota curinga (`404`) nem guarda de rota no `AppLayout`.
 | `src/page/auth`             | Telas de entrada e cadastro visual           | RTK Query, forms, router        | `Router.tsx`                   |
 | `src/features/appointments` | Domínio, API, cache, criação e grade semanal | RTK Query, Zod, date-fns        | `Router.tsx`                   |
 | `src/features/patients`     | Lista, filtro e criação de pacientes         | contexto legado, UI, forms      | `Router.tsx`, `App.tsx`        |
+| `src/features/services`     | CRUD administrativo de Serviços oferecidos  | RTK Query, Zod, data-table      | `Router.tsx`, `AppSidebar`     |
+| `src/features/packages`      | Gestão de pacotes e contratação relacionada | RTK Query, Zod, data-table      | `Router.tsx`, `AppSidebar`     |
 | `src/page/doctor`           | Placeholder de profissional                  | React                           | `Router.tsx`                   |
 | `src/page/Configuration`    | Placeholder de configuração                  | React                           | `Router.tsx`                   |
 | `src/components`            | Navegação, cartões e UI compartilhada        | UI, API                         | layouts e páginas              |
@@ -105,7 +109,8 @@ entradas e respostas tipadas e mensagens de erro de domínio.
 
 ### Estado remoto misto
 
-- RTK Query executa login, perfil, consultas, criação de agendamentos e o cadastro em `features/patients`.
+- RTK Query executa login, perfil, consultas, criação de agendamentos, o
+  cadastro em `features/patients` e o CRUD administrativo de `features/services`.
 - `features/patients/model/patient-context` ainda guarda a lista de pacientes e acessa Axios diretamente como legado.
 - A agenda mantém apenas a data de referência em estado local; os agendamentos
   remotos pertencem ao cache da `baseApi`.
@@ -178,6 +183,10 @@ Na qualidade estática, o projeto mantém `.eslintrc` legado e `eslint.config.mj
 | `POST patients`           | `features/patients/model`     | Cadastro pelo diálogo local da página |
 | `GET /api/appointments`   | `features/appointments/api`   | Consulta externa de agendamentos      |
 | `POST /api/appointments`  | `features/appointments/api`   | Criação externa de agendamento        |
+| `GET /api/service-offerings` | `features/services/api` | Listagem administrativa paginada de serviços |
+| `GET /api/service-offerings/{id}` | `features/services/api` | Detalhe administrativo de serviço |
+| `POST/PATCH/DELETE /api/service-offerings` | `features/services/api` | CRUD administrativo restrito a `ADMIN` |
+| `GET /api/services` | `features/appointments/api` | Catálogo operacional compartilhado |
 
 ## Regras arquiteturais
 
@@ -294,6 +303,7 @@ src/
   features/
     auth/              # API, modelos, páginas e componentes de autenticação
     patients/          # API, queries, modelos e telas de pacientes
+    services/          # CRUD, filtros, grade e contrato de Serviços oferecidos
     appointments/      # API, modelos, regras de calendário e telas
   shared/
     api/               # cliente HTTP e tratamento comum de erros

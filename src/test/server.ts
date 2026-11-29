@@ -421,6 +421,9 @@ const handlers = [
   http.get('http://localhost:8080/api/service-packages', () =>
     HttpResponse.json({ content: [] }),
   ),
+  http.get('http://localhost:8080/api/service-offerings', () =>
+    HttpResponse.json({ content: [] }),
+  ),
   http.get('http://localhost:8080/api/services', () =>
     catalogResponse('services'),
   ),

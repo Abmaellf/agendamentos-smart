@@ -70,6 +70,9 @@ describe('AppSidebar', () => {
       'href',
       '/services/packages',
     )
+    expect(
+      screen.getByRole('link', { name: 'Serviços oferecidos' }),
+    ).toHaveAttribute('href', '/services/offerings')
     expect(screen.getByRole('link', { name: 'Agenda' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -168,6 +171,23 @@ describe('AppSidebar', () => {
     )
     expect(screen.getByTestId('current-path')).toHaveTextContent(
       '/services/packages',
+    )
+  })
+
+  it('navega pelo submenu Serviços oferecidos', async () => {
+    const user = userEvent.setup()
+    renderLayout('/appointments', true)
+
+    await user.click(
+      screen.getByRole('button', { name: /abrir menu lateral/i }),
+    )
+    const dialog = screen.getByRole('dialog', { name: /menu lateral/i })
+    await user.click(
+      within(dialog).getByRole('link', { name: 'Serviços oferecidos' }),
+    )
+
+    expect(screen.getByTestId('current-path')).toHaveTextContent(
+      '/services/offerings',
     )
   })
 

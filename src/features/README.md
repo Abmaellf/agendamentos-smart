@@ -31,7 +31,7 @@ permanece em `src/lib`; contratos de domínio compartilhados permanecem em
 | `patients`      | Implementado no escopo atual | `src/features/patients`      | Listagem, filtros, paginação e cadastro com vínculo de unidades                                           |
 | `session`       | Contrato parcial             | `src/features/session`       | Preservar modelo existente; `activeUnitId` inicializa controles BASIC sem substituir a autorização da API |
 | `professionals` | Planejado                    | `src/features/professionals` | Não criar fluxo nesta change                                                                              |
-| `services`      | Planejado                    | `src/features/services`      | Não criar fluxo nesta change                                                                              |
+| `services`      | Implementado no frontend    | `src/features/services`      | CRUD administrativo de Serviços oferecidos; API externa e integridade referencial permanecem dependências |
 | `reports`       | Planejado                    | `src/features/reports`       | Não criar fluxo nesta change                                                                              |
 | `financial`     | Planejado                    | `src/features/financial`     | Não criar fluxo nesta change                                                                              |
 | `users`         | Planejado                    | `src/features/users`         | Não criar fluxo nesta change                                                                              |
