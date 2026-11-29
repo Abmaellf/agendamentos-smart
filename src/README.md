@@ -10,12 +10,14 @@ Concentrar a SPA React: bootstrap, providers, rotas, páginas, integração HTTP
 - compor providers globais;
 - declarar rotas públicas e internas;
 - montar a casca interna com topbar compartilhado, menu lateral responsivo, modo desktop recolhível para ícones e destinos explicitamente indisponíveis;
-- oferecer telas de autenticação, agenda, pacientes e placeholders de profissional/configuração;
+- oferecer telas de autenticação, agenda, pacientes, Serviços oferecidos,
+  pacotes e placeholders de profissional/configuração;
 - integrar com a API definida por `VITE_API_URL`.
 
 O código de domínio fica em `src/features/`; atualmente `appointments`,
-`session` e `patients` possuem fronteiras próprias. `src/page/`, `src/api/` e
-`src/context/` conservam somente módulos legados ainda não migrados.
+`session`, `patients`, `packages` e `services` possuem fronteiras próprias.
+`src/page/`, `src/api/` e `src/context/` conservam somente módulos legados ainda
+não migrados.
 
 ## Dependências internas e externas
 

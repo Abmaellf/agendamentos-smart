@@ -72,7 +72,10 @@ export const sidebarNavigationItems: SidebarNavigationItem[] = [
   {
     label: 'Serviços',
     icon: CircleHelp,
-    children: [{ label: 'Pacotes', to: '/services/packages' }],
+    children: [
+      { label: 'Serviços oferecidos', to: '/services/offerings' },
+      { label: 'Pacotes', to: '/services/packages' },
+    ],
   },
   {
     label: 'Relatórios',
