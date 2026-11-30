@@ -1,0 +1,6 @@
+schema: spec-driven
+skip_specs: true
+created: 2026-11-30
+goal: Registrar o plano de especificação futura do onboarding, planos,
+  pagamentos, entitlements, administração e segurança do SaaS sem implementar
+  comportamento
