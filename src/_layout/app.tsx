@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Outlet } from 'react-router-dom'
 
 import { AppSidebar } from '@/components/AppSidebar'
@@ -60,7 +60,15 @@ export function AppLayout() {
     <AppShellDateProvider>
       <div className="flex min-h-screen bg-[#f4f8f5] text-[#20382d]">
         <AppSidebar variant="desktop" isCollapsed={isSidebarCollapsed} />
-        <div className="min-w-0 flex-1">
+        <div
+          className="min-w-0 flex-1"
+          data-testid="app-content-shell"
+          style={
+            {
+              '--app-sidebar-width': isSidebarCollapsed ? '4.5rem' : '18rem',
+            } as CSSProperties
+          }
+        >
           <AppTopbar
             isSidebarCollapsed={isSidebarCollapsed}
             isCompactSidebarOpen={isCompactSidebarOpen}

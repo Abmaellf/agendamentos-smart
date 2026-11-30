@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
@@ -44,9 +44,37 @@ async function selectOption(
   label: string,
   value: string,
 ) {
-  await user.selectOptions(
-    await screen.findByRole('combobox', { name: label }),
-    value,
+  const combobox = await screen.findByRole('combobox', { name: label })
+
+  if (combobox instanceof HTMLSelectElement) {
+    await user.selectOptions(combobox, value)
+    return
+  }
+
+  const optionLabels: Record<string, RegExp> = {
+    'unit-a': /unidade centro/i,
+    'unit-b': /unidade parque/i,
+    'patient-a': /ana paciente/i,
+    'patient-unit-b': /paciente parque/i,
+    'package-unit-a': /pilates centro/i,
+    'package-unit-b': /pilates parque/i,
+  }
+
+  await user.click(combobox)
+  await user.click(
+    await screen.findByRole('option', {
+      name: optionLabels[value] ?? new RegExp(value, 'i'),
+    }),
+  )
+}
+
+async function chooseTime(
+  user: ReturnType<typeof userEvent.setup>,
+  value: string,
+) {
+  await user.click(await screen.findByRole('combobox', { name: 'Horário' }))
+  await user.click(
+    await screen.findByRole('option', { name: new RegExp(`^${value}$`) }),
   )
 }
 
@@ -54,6 +82,10 @@ function setupPackageApi() {
   const packageQueries: URLSearchParams[] = []
   const previewRequests: Record<string, unknown>[] = []
   const confirmationRequests: Record<string, unknown>[] = []
+  const confirmationHeaders: Array<{
+    idempotencyKey: string | null
+    fingerprint: string | null
+  }> = []
 
   server.use(
     http.get('http://localhost:8080/api/service-packages', ({ request }) => {
@@ -94,6 +126,10 @@ function setupPackageApi() {
       async ({ request }) => {
         const body = (await request.json()) as Record<string, unknown>
         confirmationRequests.push(body)
+        confirmationHeaders.push({
+          idempotencyKey: request.headers.get('Idempotency-Key'),
+          fingerprint: request.headers.get('X-Preview-Fingerprint'),
+        })
         return HttpResponse.json({
           contractId: 'contract-1',
           appointmentIds: ['appointment-package-1'],
@@ -103,10 +139,34 @@ function setupPackageApi() {
     ),
   )
 
-  return { packageQueries, previewRequests, confirmationRequests }
+  return {
+    packageQueries,
+    previewRequests,
+    confirmationRequests,
+    confirmationHeaders,
+  }
 }
 
 describe('diálogo de agendamento por pacote', () => {
+  it('apresenta o formulário orientado e a ação primária da referência', async () => {
+    const user = userEvent.setup()
+    setupPackageApi()
+    renderWithProviders(
+      <PackageAppointmentDialog session={adminSession} defaultDate="2026-08-20" />,
+    )
+
+    await openDialog(user)
+
+    expect(screen.getByTestId('package-appointment-form')).toBeVisible()
+    expect(screen.getByText('Dias efetivos')).toBeVisible()
+    expect(
+      screen.getByRole('button', { name: /gerar prévia/i }),
+    ).toHaveClass('w-full')
+    expect(
+      screen.getByRole('button', { name: /gerar prévia/i }),
+    ).toBeDisabled()
+  })
+
   it('permite ao ADMIN escolher a unidade antes de consultar pacientes', async () => {
     const user = userEvent.setup()
     const { packageQueries } = setupPackageApi()
@@ -146,7 +206,7 @@ describe('diálogo de agendamento por pacote', () => {
     await openDialog(user)
 
     const unit = await screen.findByRole('combobox', { name: 'Unidade' })
-    await waitFor(() => expect(unit).toHaveValue('unit-a'))
+    await waitFor(() => expect(unit).toHaveTextContent('Unidade Centro'))
     expect(unit).toBeDisabled()
     await waitFor(() =>
       expect(
@@ -180,16 +240,20 @@ describe('diálogo de agendamento por pacote', () => {
     await selectOption(user, 'Unidade', 'unit-a')
     await selectOption(user, 'Paciente', 'patient-a')
     await selectOption(user, 'Pacote', 'package-unit-a')
-    await user.type(screen.getByLabelText('Horário'), '08:30')
+    await chooseTime(user, '08:00')
     await user.click(screen.getByRole('button', { name: /gerar prévia/i }))
     expect(await screen.findByRole('button', { name: /confirmar agendamentos/i })).toBeVisible()
 
     await selectOption(user, 'Unidade', 'unit-b')
 
     await waitFor(() =>
-      expect(screen.getByRole('combobox', { name: 'Paciente' })).toHaveValue(''),
+      expect(screen.getByRole('combobox', { name: 'Paciente' })).toHaveTextContent(
+        'Selecione o paciente',
+      ),
     )
-    expect(screen.getByRole('combobox', { name: 'Pacote' })).toHaveValue('')
+    expect(screen.getByRole('combobox', { name: 'Pacote' })).toHaveTextContent(
+      'Selecione o pacote',
+    )
     expect(
       screen.queryByRole('button', { name: /confirmar agendamentos/i }),
     ).not.toBeInTheDocument()
@@ -204,7 +268,11 @@ describe('diálogo de agendamento por pacote', () => {
 
   it('envia a unidade efetiva na prévia e na confirmação', async () => {
     const user = userEvent.setup()
-    const { previewRequests, confirmationRequests } = setupPackageApi()
+    const {
+      previewRequests,
+      confirmationRequests,
+      confirmationHeaders,
+    } = setupPackageApi()
     renderWithProviders(
       <PackageAppointmentDialog session={adminSession} defaultDate="2026-08-20" />,
     )
@@ -213,7 +281,7 @@ describe('diálogo de agendamento por pacote', () => {
     await selectOption(user, 'Unidade', 'unit-a')
     await selectOption(user, 'Paciente', 'patient-a')
     await selectOption(user, 'Pacote', 'package-unit-a')
-    await user.type(screen.getByLabelText('Horário'), '08:30')
+    await chooseTime(user, '08:00')
     await user.click(screen.getByRole('button', { name: /gerar prévia/i }))
     await screen.findByRole('button', { name: /confirmar agendamentos/i })
 
@@ -233,6 +301,59 @@ describe('diálogo de agendamento por pacote', () => {
       patientId: 'patient-a',
       packageId: 'package-unit-a',
     })
+    expect(confirmationHeaders[0]?.idempotencyKey).toMatch(/.+/)
+    expect(confirmationHeaders[0]?.fingerprint).toBe('preview-fingerprint')
+  })
+
+  it('destaca o horário escolhido e invalida a prévia quando ele muda', async () => {
+    const user = userEvent.setup()
+    const { previewRequests } = setupPackageApi()
+    renderWithProviders(
+      <PackageAppointmentDialog session={adminSession} defaultDate="2026-08-20" />,
+    )
+
+    await openDialog(user)
+    await selectOption(user, 'Unidade', 'unit-a')
+    await selectOption(user, 'Paciente', 'patient-a')
+    await selectOption(user, 'Pacote', 'package-unit-a')
+    await chooseTime(user, '08:00')
+
+    const time = screen.getByRole('combobox', { name: 'Horário' })
+    expect(time).toHaveTextContent('08:00')
+
+    await user.click(screen.getByRole('button', { name: /gerar prévia/i }))
+    await screen.findByTestId('package-preview')
+
+    await chooseTime(user, '09:00')
+
+    expect(time).toHaveTextContent('09:00')
+    expect(screen.queryByTestId('package-preview')).not.toBeInTheDocument()
+    expect(previewRequests).toHaveLength(1)
+  })
+
+  it('oferece somente horários de hora inteira entre 07:00 e 20:00', async () => {
+    const user = userEvent.setup()
+    setupPackageApi()
+    renderWithProviders(
+      <PackageAppointmentDialog session={adminSession} defaultDate="2026-08-20" />,
+    )
+
+    await openDialog(user)
+    await selectOption(user, 'Unidade', 'unit-a')
+    await selectOption(user, 'Paciente', 'patient-a')
+    await selectOption(user, 'Pacote', 'package-unit-a')
+    await user.click(await screen.findByRole('combobox', { name: 'Horário' }))
+
+    const options = screen.getByTestId('package-time-options')
+    expect(options.querySelectorAll('[role="option"]')).toHaveLength(14)
+    expect(within(options).getByRole('option', { name: '07:00' })).toBeVisible()
+    expect(within(options).getByRole('option', { name: '20:00' })).toBeVisible()
+    expect(
+      within(options).queryByRole('option', { name: '07:30' }),
+    ).not.toBeInTheDocument()
+    expect(
+      within(options).queryByRole('option', { name: '08:30' }),
+    ).not.toBeInTheDocument()
   })
 
   it('bloqueia a confirmação quando a unidade não possui pacientes', async () => {

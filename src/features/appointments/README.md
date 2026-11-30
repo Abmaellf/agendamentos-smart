@@ -97,19 +97,19 @@ do paciente. O modal apresenta os dados disponíveis no contrato de
 `Appointment`, permite fechar pelo controle, por `Escape` ou pelo overlay e
 mantém recursos ainda não entregues desabilitados com a indicação `Em breve`.
 Telefone, e-mail, nascimento, sala, observações, cadastro completo, edição e
-conclusão permanecem fora do escopo deste incremento.
+conclusão manual permanecem fora do escopo deste incremento.
 
 ### Status do atendimento
 
 O modal apresenta os estados com o seguinte mapeamento:
 
 - `AGENDADO`: `Aguardando atendimento`;
-- `ATENDENDO`: `Atendimento iniciado`;
+- `ATENDENDO`: `Em atendimento`;
 - `CANCELADO`: `Cancelado`;
 - `FALTA`: `Falta`;
 - `FINALIZADO`: `Atendida`.
 
-Enquanto o status for `AGENDADO`, `Iniciar agendamento` envia
+Enquanto o status for `AGENDADO`, `Iniciar atendimento` envia
 `PATCH /api/appointments/{id}/status` com `ATENDENDO` e `Cancelar agendamento`
 envia o mesmo endpoint com `CANCELADO`. O frontend não faz atualização
 otimista: mantém o status confirmado pela API, invalida a lista após sucesso e
@@ -120,6 +120,27 @@ horário absoluto do agendamento e, dez minutos após o início, altera para
 `FALTA` quando não houve confirmação de `ATENDENDO`; a agenda retorna esse
 estado nas consultas subsequentes. Se `ATENDENDO` já foi confirmado antes do
 limite, o monitoramento não converte o agendamento.
+
+O monitoramento do backend também altera `ATENDENDO` para `FINALIZADO` quando
+completados 55 minutos desde `startsAt`. O frontend apresenta `FINALIZADO` como
+`Atendida` e não envia a conclusão por conta própria.
+
+### Tarja de estados da agenda
+
+A agenda exibe uma tarja compacta com cinco grupos semânticos — aguardando
+atendimento, em atendimento, atendida, cancelado e falta — preservando as cores e descrições
+apresentadas nos cartões. A tarja permanece fixa no rodapé visível da área de
+conteúdo, inclusive durante a rolagem até o horário `20:00`, com fundo opaco e
+sombra. A largura respeita a sidebar em viewport ampla e ocupa a área disponível
+em viewport compacta; a matriz mantém sua rolagem horizontal independente e
+reserva espaço para o último cartão não ficar coberto. Em viewport estreita, os
+grupos refluem em duas colunas e depois em uma coluna conforme o espaço
+disponível, sem cortar texto ou foco.
+
+Os cartões recebem recuo interno vertical e horizontal para manter as bordas
+das células de hora visíveis. Horários intermediários, como `07:10`, continuam
+posicionados pelo minuto real retornado pela API; o recuo é somente visual e
+não arredonda nem altera o agendamento.
 
 ## Regras do domínio
 

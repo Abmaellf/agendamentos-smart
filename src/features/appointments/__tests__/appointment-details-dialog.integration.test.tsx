@@ -93,7 +93,7 @@ describe('detalhes do agendamento do paciente', () => {
     await openDetails(user)
 
     await user.click(
-      screen.getByRole('button', { name: /iniciar agendamento/i }),
+      screen.getByRole('button', { name: /iniciar atendimento/i }),
     )
 
     await waitFor(() =>
@@ -104,12 +104,12 @@ describe('detalhes do agendamento do paciente', () => {
     const dialog = screen.getByRole('dialog', {
       name: /detalhes do agendamento/i,
     })
-    expect(within(dialog).getByText('Atendimento iniciado')).toBeVisible()
+    expect(within(dialog).getByText('Em atendimento')).toBeVisible()
     expect(
       screen.getByRole('button', { name: /cancelar agendamento/i }),
     ).toBeDisabled()
     expect(
-      screen.getByRole('button', { name: /iniciar agendamento/i }),
+      screen.getByRole('button', { name: /iniciar atendimento/i }),
     ).toBeDisabled()
   })
 
@@ -135,7 +135,7 @@ describe('detalhes do agendamento do paciente', () => {
       screen.getByRole('button', { name: /cancelar agendamento/i }),
     ).toBeDisabled()
     expect(
-      screen.getByRole('button', { name: /iniciar agendamento/i }),
+      screen.getByRole('button', { name: /iniciar atendimento/i }),
     ).toBeDisabled()
   })
 
@@ -146,7 +146,7 @@ describe('detalhes do agendamento do paciente', () => {
     await openDetails(user)
 
     await user.click(
-      screen.getByRole('button', { name: /iniciar agendamento/i }),
+      screen.getByRole('button', { name: /iniciar atendimento/i }),
     )
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
@@ -158,7 +158,7 @@ describe('detalhes do agendamento do paciente', () => {
     expect(within(dialog).getByText('Aguardando atendimento')).toBeVisible()
     expect(apiScenario.statusUpdateRequests).toHaveLength(1)
     expect(
-      screen.getByRole('button', { name: /iniciar agendamento/i }),
+      screen.getByRole('button', { name: /iniciar atendimento/i }),
     ).toBeEnabled()
   })
 
@@ -180,7 +180,7 @@ describe('detalhes do agendamento do paciente', () => {
       screen.getByRole('button', { name: /cancelar agendamento/i }),
     ).toBeDisabled()
     expect(
-      screen.getByRole('button', { name: /iniciar agendamento/i }),
+      screen.getByRole('button', { name: /iniciar atendimento/i }),
     ).toBeDisabled()
     expect(apiScenario.statusUpdateRequests).toHaveLength(0)
   })

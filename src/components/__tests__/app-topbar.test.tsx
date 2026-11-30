@@ -109,6 +109,17 @@ describe('AppTopbar', () => {
     ).not.toBeInTheDocument()
   })
 
+  it('mantém as ações de agendamento acessíveis em viewport compacta', async () => {
+    renderTopbar({ isCompactViewport: true })
+
+    expect(
+      await screen.findByRole('button', { name: /novo agendamento/i }),
+    ).toBeVisible()
+    expect(
+      await screen.findByRole('button', { name: /agendamento de pacotes/i }),
+    ).toBeVisible()
+  })
+
   it('não exibe uma ação de agendamento sem sessão disponível', async () => {
     server.use(
       http.get('http://localhost:8080/auth/me', () => HttpResponse.error()),
