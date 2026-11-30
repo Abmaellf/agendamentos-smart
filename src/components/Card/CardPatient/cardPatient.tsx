@@ -6,12 +6,12 @@ import { cn } from '@/lib/utils'
 
 const statusPresentation = {
   AGENDADO: {
-    label: 'Agendado',
-    className: 'border-white bg-[#8d8d99] text-white',
+    label: 'Aguardando atendimento',
+    className: 'border-white bg-appointment-yellow text-black',
   },
   FALTA: {
-    label: 'Em atendimento',
-    className: 'border-white bg-appointment-rescheduled text-white',
+    label: 'Falta',
+    className: 'border-white bg-appointment-red text-white',
   },
   REAGENDADO: {
     label: 'Cancelado',
@@ -22,12 +22,12 @@ const statusPresentation = {
     className: 'border-white bg-[#121214] text-white',
   },
   ATENDENDO: {
-    label: 'Atendimento iniciado',
-    className: 'border-white bg-brand text-[#29292e]',
+    label: 'Em atendimento',
+    className: 'border-white bg-appointment-blue text-white',
   },
   FINALIZADO: {
-    label: 'Concluído',
-    className: 'border-white bg-brand text-[#29292e]',
+    label: 'Atendida',
+    className: 'border-white bg-appointment-green text-white',
   },
 } satisfies Record<AppointmentStatus, StatusPresentation>
 

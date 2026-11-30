@@ -190,14 +190,18 @@ export function AppTopbar({
 
       <div className="ml-auto flex items-center gap-2 max-[720px]:order-2">
         {session ? (
-          <div className="hidden items-center gap-2 sm:flex">
+          <div className="flex min-w-0 flex-wrap items-center gap-2 max-[720px]:order-2 max-[720px]:w-full max-[720px]:justify-start">
             <CreateAppointmentDialog
               session={session}
               defaultDate={dateValue}
               triggerLabel="Agendar"
               triggerAriaLabel="Novo agendamento"
             />
-            <PackageAppointmentDialog session={session} defaultDate={dateValue} />
+            <PackageAppointmentDialog
+              session={session}
+              defaultDate={dateValue}
+              className="max-[720px]:min-w-0 max-[720px]:flex-1 max-[720px]:px-3 max-[720px]:text-xs"
+            />
           </div>
         ) : null}
 

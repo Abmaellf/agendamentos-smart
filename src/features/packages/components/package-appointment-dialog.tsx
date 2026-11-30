@@ -1,21 +1,36 @@
-import { useEffect, useMemo, useState } from 'react'
+import { forwardRef, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
+import {
+  CalendarDays,
+  Check,
+  ChevronDown,
+  Clock3,
+} from 'lucide-react'
 
 import type { AppointmentSession } from '@/@types/appointment'
+import { FormField } from '@/components/form-field'
+import { SearchableSelect } from '@/components/searchable-select'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog'
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover'
+import {
   useGetAppointmentPatientsQuery,
   useGetProfessionalsQuery,
   useGetUnitsQuery,
 } from '@/features/appointments/api/appointments'
+import { cn } from '@/lib/utils'
 
 import {
   useConfirmPackageAppointmentMutation,
@@ -26,28 +41,131 @@ import {
   type PackageWeekDay,
 } from '../api/packages'
 
-const days: {
-    value: PackageWeekDay; label: string }[] = [
-    { value: 'MONDAY', label: 'Segunda' },
-    { value: 'TUESDAY', label: 'Terça' },
-    { value: 'WEDNESDAY', label: 'Quarta' },
-    { value: 'THURSDAY', label: 'Quinta' },
-    { value: 'FRIDAY', label: 'Sexta' },
-    { value: 'SATURDAY', label: 'Sábado' },
-    { value: 'SUNDAY', label: 'Domingo' },
+const days: ReadonlyArray<{ value: PackageWeekDay; label: string }> = [
+  { value: 'MONDAY', label: 'Segunda' },
+  { value: 'TUESDAY', label: 'Terça' },
+  { value: 'WEDNESDAY', label: 'Quarta' },
+  { value: 'THURSDAY', label: 'Quinta' },
+  { value: 'FRIDAY', label: 'Sexta' },
+  { value: 'SATURDAY', label: 'Sábado' },
+  { value: 'SUNDAY', label: 'Domingo' },
 ]
 
+const timeOptions = Array.from({ length: 14 }, (_, index) =>
+  `${String(7 + index).padStart(2, '0')}:00`,
+)
+
 const controlClassName =
-  'h-10 w-full rounded-md border border-gray-300 bg-white px-3 text-sm text-black disabled:bg-gray-100'
+  'h-11 w-full rounded-xl border border-[#dce8e1] bg-white px-3 text-sm text-[#20382d] shadow-sm outline-none transition focus-visible:border-[#078f58] focus-visible:ring-2 focus-visible:ring-[#078f58]/20 disabled:bg-[#f4f8f6] disabled:text-[#71877b]'
+
+const requiredLabelClassName =
+  "after:ml-1 after:text-[#d62839] after:content-['*']"
+
+interface PackageTimePickerProps {
+  value: string
+  onValueChange: (value: string) => void
+  disabled?: boolean
+  id?: string
+  'aria-describedby'?: string
+}
+
+const PackageTimePicker = forwardRef<HTMLButtonElement, PackageTimePickerProps>(
+  function PackageTimePicker(
+    {
+      value,
+      onValueChange,
+      disabled = false,
+      id,
+      'aria-describedby': ariaDescribedBy,
+    },
+    ref,
+  ) {
+    const [open, setOpen] = useState(false)
+    const options = timeOptions
+
+    return (
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <button
+            ref={ref}
+            id={id}
+            type="button"
+            role="combobox"
+            aria-expanded={open}
+            aria-controls="package-time-options"
+            aria-haspopup="listbox"
+            aria-describedby={ariaDescribedBy}
+            disabled={disabled}
+            className={cn(
+              controlClassName,
+              'flex items-center justify-between text-left',
+              !value && 'text-[#71877b]',
+            )}
+          >
+            <span>{value || 'Selecione o horário'}</span>
+            <span className="flex items-center gap-2 text-[#087f52]">
+              <Clock3 aria-hidden="true" className="size-5" />
+              <ChevronDown aria-hidden="true" className="size-4" />
+            </span>
+          </button>
+        </PopoverTrigger>
+        <PopoverContent
+          align="start"
+          className="w-[min(24rem,calc(100vw-3rem))] rounded-xl border-[#dce8e1] p-3 shadow-[0_12px_30px_rgb(32_56_45_/_16%)]"
+        >
+          <div className="mb-2 flex items-center justify-between px-1">
+            <p className="text-xs font-semibold uppercase tracking-wide text-[#71877b]">
+              Horários disponíveis
+            </p>
+            <span className="text-xs text-[#71877b]">Somente horas inteiras</span>
+          </div>
+          <div
+            id="package-time-options"
+            data-testid="package-time-options"
+            role="listbox"
+            aria-label="Horários disponíveis"
+            className="grid max-h-64 grid-cols-4 gap-2 overflow-y-auto"
+          >
+            {options.map((option) => (
+              <button
+                key={option}
+                type="button"
+                role="option"
+                aria-selected={option === value}
+                data-time={option}
+                className={cn(
+                  'flex h-9 items-center justify-center rounded-lg border border-[#dce8e1] bg-white text-sm font-semibold text-[#20382d] transition hover:border-[#078f58] hover:bg-[#effaf4] focus-visible:ring-2 focus-visible:ring-[#078f58]/30',
+                  option === value &&
+                    'border-[#078f58] bg-[#078f58] text-white hover:bg-[#057949]',
+                )}
+                onClick={() => {
+                  onValueChange(option)
+                  setOpen(false)
+                }}
+              >
+                {option === value ? (
+                  <Check aria-hidden="true" className="mr-1 size-3.5" />
+                ) : null}
+                {option}
+              </button>
+            ))}
+          </div>
+        </PopoverContent>
+      </Popover>
+    )
+  },
+)
 
 interface PackageAppointmentDialogProps {
   session: AppointmentSession
   defaultDate?: string
+  className?: string
 }
 
 export function PackageAppointmentDialog({
   session,
   defaultDate,
+  className,
 }: PackageAppointmentDialogProps) {
   const [open, setOpen] = useState(false)
   const [unitId, setUnitId] = useState('')
@@ -76,9 +194,7 @@ export function PackageAppointmentDialog({
     { skip: !open || !effectiveUnitId },
   )
   const packageItems = packagesQuery.data?.content ?? []
-  const selectedPackage = packageItems.find(
-    (item) => item.id === packageId,
-  )
+  const selectedPackage = packageItems.find((item) => item.id === packageId)
   const professionalsQuery = useGetProfessionalsQuery(
     selectedPackage?.serviceId ?? '',
     { skip: !open || !selectedPackage },
@@ -86,14 +202,43 @@ export function PackageAppointmentDialog({
   const [preview, previewState] = usePreviewPackageAppointmentMutation()
   const [confirm, confirmState] = useConfirmPackageAppointmentMutation()
 
-  const unitOptions = unitsQuery.data ?? []
-  const availablePatients = patientsQuery.data ?? []
+  const unitOptions = useMemo(
+    () =>
+      unitsQuery.data?.map((unit) => ({ id: unit.id, label: unit.name })) ?? [],
+    [unitsQuery.data],
+  )
+  const patientOptions = useMemo(
+    () =>
+      patientsQuery.data?.map((patient) => ({
+        id: patient.id,
+        label: patient.name,
+      })) ?? [],
+    [patientsQuery.data],
+  )
   const availablePackages = useMemo(
     () =>
       packageItems.filter(
         (item) => item.active && item.unitId === effectiveUnitId,
-      ) ?? [],
+      ),
     [effectiveUnitId, packageItems],
+  )
+  const packageOptions = useMemo(
+    () =>
+      availablePackages.map((item) => ({
+        id: item.id,
+        label: `${item.name} — ${item.totalSessions} sessões`,
+      })),
+    [availablePackages],
+  )
+  const professionalOptions = useMemo(
+    () => [
+      { id: '', label: 'Sem profissional' },
+      ...(professionalsQuery.data?.map((professional) => ({
+        id: professional.id,
+        label: professional.name,
+      })) ?? []),
+    ],
+    [professionalsQuery.data],
   )
   const basicUnitUnavailable =
     unitIsReadOnly &&
@@ -129,6 +274,7 @@ export function PackageAppointmentDialog({
     setUnitId(nextUnitId)
     setPatientId('')
     setPackageId('')
+    setProfessionalId('')
     setEffectiveWeekDays([])
     resetPreview()
   }
@@ -141,6 +287,7 @@ export function PackageAppointmentDialog({
   function choosePackage(nextPackageId: string) {
     const item = availablePackages.find((value) => value.id === nextPackageId)
     setPackageId(nextPackageId)
+    setProfessionalId('')
     setEffectiveWeekDays(item?.weekDays ?? [])
     resetPreview()
   }
@@ -198,161 +345,197 @@ export function PackageAppointmentDialog({
   const isLoading =
     unitsQuery.isLoading ||
     patientsQuery.isLoading ||
-    packagesQuery.isLoading
+    packagesQuery.isLoading ||
+    professionalsQuery.isLoading
   const catalogsError =
-    unitsQuery.isError || patientsQuery.isError || packagesQuery.isError
+    unitsQuery.isError ||
+    patientsQuery.isError ||
+    packagesQuery.isError ||
+    professionalsQuery.isError
+  const previewDisabled =
+    !hasUnit ||
+    !patientId ||
+    !packageId ||
+    !startDate ||
+    !time ||
+    effectiveWeekDays.length === 0 ||
+    isLoading ||
+    catalogsError ||
+    previewState.isLoading
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
         <Button
           type="button"
-          variant="outline"
           aria-label="Agendamento de Pacotes"
+          className={cn(
+            'h-11 rounded-xl border-[#143f32] bg-[#143f32] px-4 text-white shadow-sm hover:bg-[#0d3026] hover:text-white focus-visible:ring-[#78c85e]',
+            className,
+          )}
         >
           Agendamento de Pacotes
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Agendamento de Pacotes</DialogTitle>
-          <DialogDescription>
-            Este fluxo usa os mesmos dados de horário do agendamento manual. Os
-            dias podem ser ajustados apenas para esta contratação.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="grid gap-3">
-          <label>
-            Unidade
-            <select
-              aria-label="Unidade"
-              className={controlClassName}
-              value={effectiveUnitId}
-              onChange={(event) => changeUnit(event.target.value)}
-              disabled={unitIsReadOnly || unitsQuery.isLoading}
+      <DialogContent className="max-h-[90vh] gap-0 overflow-y-auto p-0 sm:max-w-3xl">
+        <div className="px-6 pt-6 pb-5 pr-14">
+          <DialogHeader className="flex-row items-start gap-3 space-y-0 text-left">
+            <div
+              aria-hidden="true"
+              className="grid size-12 shrink-0 place-items-center rounded-xl bg-[#078f58] text-white shadow-[0_8px_18px_rgb(2_143_88_/_24%)]"
             >
-              <option value="">Selecione a unidade</option>
-              {unitOptions.map((unit) => (
-                <option key={unit.id} value={unit.id}>
-                  {unit.name}
-                </option>
-              ))}
-            </select>
-          </label>
+              <CalendarDays className="size-6" />
+            </div>
+            <div className="min-w-0">
+              <DialogTitle className="text-xl font-bold text-[#17202a]">
+                Agendamento de Pacotes
+              </DialogTitle>
+              <DialogDescription className="mt-2 max-w-2xl leading-relaxed text-[#718196]">
+                Este fluxo usa os mesmos dados de horário do agendamento manual.
+                Os dias podem ser ajustados apenas para esta contratação.
+              </DialogDescription>
+            </div>
+          </DialogHeader>
+        </div>
+
+        <div
+          data-testid="package-appointment-form"
+          className="grid gap-5 border-t border-[#e4ece8] px-6 py-5"
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField
+              label="Unidade"
+              labelClassName={requiredLabelClassName}
+              className="sm:col-span-2"
+            >
+              <SearchableSelect
+                options={unitOptions}
+                loading={unitsQuery.isLoading}
+                placeholder="Selecione a unidade"
+                searchPlaceholder="Buscar unidade"
+                emptyLabel="Nenhuma unidade disponível."
+                className={controlClassName}
+                value={effectiveUnitId}
+                disabled={unitIsReadOnly || basicUnitUnavailable}
+                onValueChange={changeUnit}
+              />
+            </FormField>
+
+            <FormField label="Paciente" labelClassName={requiredLabelClassName}>
+              <SearchableSelect
+                options={patientOptions}
+                loading={patientsQuery.isLoading}
+                placeholder={
+                  hasUnit ? 'Selecione o paciente' : 'Selecione a unidade primeiro'
+                }
+                searchPlaceholder="Buscar paciente"
+                emptyLabel="Nenhum paciente disponível para esta unidade."
+                className={controlClassName}
+                value={patientId}
+                disabled={!hasUnit || patientsQuery.isError}
+                onValueChange={changePatient}
+              />
+            </FormField>
+
+            <FormField label="Pacote" labelClassName={requiredLabelClassName}>
+              <SearchableSelect
+                options={packageOptions}
+                loading={packagesQuery.isLoading}
+                placeholder={
+                  hasUnit ? 'Selecione o pacote' : 'Selecione a unidade primeiro'
+                }
+                searchPlaceholder="Buscar pacote"
+                emptyLabel="Nenhum pacote disponível para esta unidade."
+                className={controlClassName}
+                value={packageId}
+                disabled={!hasUnit || packagesQuery.isError}
+                onValueChange={choosePackage}
+              />
+            </FormField>
+
+            <FormField
+              label="Data inicial"
+              labelClassName={requiredLabelClassName}
+            >
+              <input
+                aria-label="Data inicial"
+                className={controlClassName}
+                type="date"
+                value={startDate}
+                onChange={(event) => {
+                  setStartDate(event.target.value)
+                  resetPreview()
+                }}
+              />
+            </FormField>
+
+            <FormField label="Horário" labelClassName={requiredLabelClassName}>
+              <PackageTimePicker
+                value={time}
+                onValueChange={(nextTime) => {
+                  setTime(nextTime)
+                  resetPreview()
+                }}
+              />
+            </FormField>
+
+            <FormField label="Profissional (opcional)" className="sm:col-span-2">
+              <SearchableSelect
+                options={professionalOptions}
+                loading={professionalsQuery.isLoading}
+                placeholder="Sem profissional"
+                searchPlaceholder="Buscar profissional"
+                emptyLabel="Nenhum profissional disponível."
+                className={controlClassName}
+                value={professionalId}
+                disabled={!selectedPackage || professionalsQuery.isError}
+                onValueChange={(nextProfessionalId) => {
+                  setProfessionalId(nextProfessionalId)
+                  resetPreview()
+                }}
+              />
+            </FormField>
+          </div>
 
           {basicUnitUnavailable ? (
-            <p role="alert">
+            <p
+              role="alert"
+              className="rounded-lg bg-[#fff1f1] px-3 py-2 text-sm text-[#a61b2b]"
+            >
               A unidade da sua sessão não está disponível para este fluxo.
             </p>
           ) : null}
 
-          <label>
-            Paciente
-            <select
-              aria-label="Paciente"
-              className={controlClassName}
-              value={patientId}
-              onChange={(event) => changePatient(event.target.value)}
-              disabled={!hasUnit || patientsQuery.isLoading}
-            >
-              <option value="">
-                {hasUnit
-                  ? 'Selecione o paciente'
-                  : 'Selecione a unidade primeiro'}
-              </option>
-              {availablePatients.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          {hasUnit && patientsQuery.isSuccess && availablePatients.length === 0 ? (
-            <p>Nenhum paciente disponível para esta unidade.</p>
+          {hasUnit && patientsQuery.isSuccess && patientOptions.length === 0 ? (
+            <p className="text-sm text-[#718196]">
+              Nenhum paciente disponível para esta unidade.
+            </p>
           ) : null}
 
-          <label>
-            Pacote
-            <select
-              aria-label="Pacote"
-              className={controlClassName}
-              value={packageId}
-              onChange={(event) => choosePackage(event.target.value)}
-              disabled={!hasUnit || packagesQuery.isLoading}
-            >
-              <option value="">
-                {hasUnit ? 'Selecione o pacote' : 'Selecione a unidade primeiro'}
-              </option>
-              {availablePackages.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name} — {item.totalSessions} sessões
-                </option>
-              ))}
-            </select>
-          </label>
-
-          {hasUnit && packagesQuery.isSuccess && availablePackages.length === 0 ? (
-            <p>Nenhum pacote disponível para esta unidade.</p>
+          {hasUnit && packagesQuery.isSuccess && packageOptions.length === 0 ? (
+            <p className="text-sm text-[#718196]">
+              Nenhum pacote disponível para esta unidade.
+            </p>
           ) : null}
 
-          <label>
-            Data inicial
-            <input
-              aria-label="Data inicial"
-              className={controlClassName}
-              type="date"
-              value={startDate}
-              onChange={(event) => {
-                setStartDate(event.target.value)
-                resetPreview()
-              }}
-            />
-          </label>
-
-          <label>
-            Horário
-            <input
-              aria-label="Horário"
-              className={controlClassName}
-              type="time"
-              value={time}
-              onChange={(event) => {
-                setTime(event.target.value)
-                resetPreview()
-              }}
-            />
-          </label>
-
-          <label>
-            Profissional (opcional)
-            <select
-              aria-label="Profissional (opcional)"
-              className={controlClassName}
-              value={professionalId}
-              onChange={(event) => {
-                setProfessionalId(event.target.value)
-                resetPreview()
-              }}
-              disabled={!selectedPackage || professionalsQuery.isLoading}
+          <fieldset className="grid gap-3 border-t border-[#e4ece8] pt-4">
+            <legend
+              className={cn(
+                'text-sm font-semibold text-[#20382d]',
+                requiredLabelClassName,
+              )}
             >
-              <option value="">Sem profissional</option>
-              {professionalsQuery.data?.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <fieldset>
-            <legend>Dias efetivos</legend>
-            <div className="flex flex-wrap gap-2">
+              Dias efetivos
+            </legend>
+            <div className="flex flex-wrap gap-x-5 gap-y-3">
               {days.map((day) => (
-                <label key={day.value} className="flex items-center gap-1">
+                <label
+                  key={day.value}
+                  className="flex items-center gap-2 text-sm font-medium text-[#20382d]"
+                >
                   <input
                     type="checkbox"
+                    className="size-4 accent-[#078f58]"
                     checked={effectiveWeekDays.includes(day.value)}
                     onChange={(event) => {
                       setEffectiveWeekDays((current) =>
@@ -369,39 +552,36 @@ export function PackageAppointmentDialog({
             </div>
           </fieldset>
 
-          {isLoading ? <p role="status">Carregando opções...</p> : null}
-          {catalogsError ? (
-            <p role="alert">Não foi possível carregar as opções.</p>
+          {isLoading ? (
+            <p role="status" className="text-sm text-[#718196]">
+              Carregando opções...
+            </p>
           ) : null}
-
-          <Button
-            type="button"
-            onClick={() => void simulate()}
-            disabled={
-              !hasUnit ||
-              !patientId ||
-              !packageId ||
-              !startDate ||
-              !time ||
-              effectiveWeekDays.length === 0 ||
-              isLoading ||
-              catalogsError ||
-              previewState.isLoading
-            }
-          >
-            Gerar prévia
-          </Button>
+          {catalogsError ? (
+            <p
+              role="alert"
+              className="rounded-lg bg-[#fff1f1] px-3 py-2 text-sm text-[#a61b2b]"
+            >
+              Não foi possível carregar as opções. Tente novamente.
+            </p>
+          ) : null}
 
           {previewState.data && previewIsCurrent ? (
             <section
               aria-label="Prévia do pacote"
-              className="rounded border p-3"
+              data-testid="package-preview"
+              className="grid gap-3 rounded-xl border border-[#b8e4cf] bg-[#f2fcf6] p-4"
             >
-              <p>
-                {previewState.data.sessions.length} sessões ·{' '}
-                {previewState.data.firstDate} até {previewState.data.lastDate}
-              </p>
-              <ul>
+              <div>
+                <p className="text-sm font-bold text-[#075e46]">
+                  Prévia da contratação
+                </p>
+                <p className="mt-1 text-sm text-[#355746]">
+                  {previewState.data.sessions.length} sessões ·{' '}
+                  {previewState.data.firstDate} até {previewState.data.lastDate}
+                </p>
+              </div>
+              <ul className="grid gap-1 text-sm text-[#355746] sm:grid-cols-2">
                 {previewState.data.sessions.map((item) => (
                   <li key={item.sequence}>
                     {item.sequence}. {item.date} às {item.time}
@@ -412,12 +592,28 @@ export function PackageAppointmentDialog({
                 type="button"
                 onClick={() => void submit()}
                 disabled={confirmState.isLoading}
+                className="w-full bg-[#078f58] text-white hover:bg-[#057949]"
               >
-                Confirmar agendamentos
+                {confirmState.isLoading
+                  ? 'Confirmando...'
+                  : 'Confirmar agendamentos'}
               </Button>
             </section>
           ) : null}
         </div>
+
+        <DialogFooter className="border-t border-[#e4ece8] px-6 py-5 sm:flex-col sm:justify-stretch">
+          <Button
+            type="button"
+            onClick={() => void simulate()}
+            disabled={previewDisabled}
+            data-testid="generate-package-preview"
+            className="h-11 w-full rounded-xl bg-[#078f58] text-white shadow-[0_8px_18px_rgb(2_143_88_/_20%)] hover:bg-[#057949]"
+          >
+            <CalendarDays aria-hidden="true" className="size-5" />
+            {previewState.isLoading ? 'Gerando...' : 'Gerar prévia'}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

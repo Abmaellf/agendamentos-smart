@@ -46,8 +46,8 @@ const statusPresentation: Record<
     className: 'border-[#f6c343] bg-[#fff1b8] text-[#4b3a00]',
   },
   ATENDENDO: {
-    label: 'Atendimento iniciado',
-    className: 'border-[#0b9b63] bg-[#dff7eb] text-[#075e46]',
+    label: 'Em atendimento',
+    className: 'border-[#2563eb] bg-[#dbeafe] text-[#1e3a8a]',
   },
   CANCELADO: {
     label: 'Cancelado',
@@ -360,7 +360,7 @@ export function AppointmentDetailsDialog({
               className="bg-[#087b52] text-white hover:bg-[#075e46]"
             >
               <ArrowRight aria-hidden="true" className="size-4" />
-              {isLoading ? 'Salvando...' : 'Iniciar agendamento'}
+              {isLoading ? 'Salvando...' : 'Iniciar atendimento'}
             </Button>
           </div>
         </DialogFooter>

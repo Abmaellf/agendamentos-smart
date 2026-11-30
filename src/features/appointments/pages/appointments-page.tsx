@@ -46,7 +46,7 @@ const appointmentStatusClassNames = {
   FALTA: 'bg-appointment-red text-white',
   REAGENDADO: 'bg-appointment-yellow text-black',
   CANCELADO: 'bg-appointment-graphite text-white',
-  ATENDENDO: 'bg-appointment-green text-white',
+  ATENDENDO: 'bg-appointment-blue text-white',
   FINALIZADO: 'bg-appointment-green text-white',
 } satisfies Record<AppointmentStatus, string>
 
@@ -58,7 +58,7 @@ const appointmentStatusLabels = {
   FALTA: 'Falta',
   REAGENDADO: 'Aguardando atendimento',
   CANCELADO: 'Cancelado',
-  ATENDENDO: 'Atendimento iniciado',
+  ATENDENDO: 'Em atendimento',
   FINALIZADO: 'Atendida',
 } satisfies Record<AppointmentStatus, string>
 
@@ -67,6 +67,11 @@ const legendItems = [
     label: 'Aguardando atendimento',
     description: 'Paciente agendado',
     colorClassName: 'bg-appointment-yellow',
+  },
+  {
+    label: 'Em atendimento',
+    description: 'Atendimento em andamento',
+    colorClassName: 'bg-appointment-blue',
   },
   {
     label: 'Atendida',
@@ -111,6 +116,7 @@ function firstName(value: string) {
 
 const DEFAULT_DAY_COLUMN_WIDTH_PX = 320
 const CURRENT_HOUR_ACTION_CORNER_SIZE_PX = 72
+const APPOINTMENT_CARD_INSET_PX = 4
 
 export function AppointmentsPage() {
   const { selectedDate } = useAppShellDate()
@@ -507,7 +513,7 @@ export function AppointmentsPage() {
           >
             <div
               data-testid="weekly-appointments-scroll"
-              className="overflow-x-auto"
+              className="overflow-x-auto pb-20 max-[639px]:pb-56 sm:pb-32 lg:pb-20"
             >
               <div className="min-w-[70rem]">
                 <div className="grid grid-cols-[4.75rem_repeat(5,minmax(13rem,1fr))] border-b border-[#dfe9ef] bg-[#f8fbfd]">
@@ -857,6 +863,7 @@ export function AppointmentsPage() {
                                 data-visual-column-count={
                                   positioned.visualColumnCount
                                 }
+                                data-card-inset-px={APPOINTMENT_CARD_INSET_PX}
                                 data-hover-hour={appointmentHour}
                                 data-density={
                                   positioned.laneCount > 2
@@ -901,10 +908,10 @@ export function AppointmentsPage() {
                                   ],
                                 )}
                                 style={{
-                                  top: `${positioned.visualTopPx}px`,
-                                  height: `${positioned.visualHeightPx}px`,
-                                  left: `calc(${positioned.visualColumn * (100 / Math.max(positioned.visualColumnCount, 1))}% + 0.25rem)`,
-                                  width: `calc(${100 / Math.max(positioned.visualColumnCount, 1)}% - 0.5rem)`,
+                                  top: `${positioned.visualTopPx + APPOINTMENT_CARD_INSET_PX}px`,
+                                  height: `${Math.max(positioned.visualHeightPx - APPOINTMENT_CARD_INSET_PX * 2, 1)}px`,
+                                  left: `calc(${positioned.visualColumn * (100 / Math.max(positioned.visualColumnCount, 1))}% + ${APPOINTMENT_CARD_INSET_PX}px)`,
+                                  width: `calc(${100 / Math.max(positioned.visualColumnCount, 1)}% - ${APPOINTMENT_CARD_INSET_PX * 2}px)`,
                                 }}
                               >
                                 <time
@@ -943,23 +950,26 @@ export function AppointmentsPage() {
             <aside
               aria-label="Legenda dos estados da agenda"
               data-testid="appointments-legend"
-              className="border-t border-[#dfe9ef] bg-white px-6 py-5"
+              data-legend-position="fixed"
+              data-legend-density="compact"
+              data-legend-reserved-space="true"
+              className="fixed right-0 bottom-0 left-0 z-40 min-w-0 border-t border-[#dfe9ef] bg-white/95 px-4 py-3 shadow-[0_-6px_14px_rgb(40_72_91_/_10%)] backdrop-blur min-[981px]:left-[var(--app-sidebar-width)]"
             >
-              <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
                 {legendItems.map((item) => (
-                  <li key={item.label} className="flex items-center gap-3">
+                  <li key={item.label} className="flex min-w-0 items-center gap-2">
                     <span
                       aria-hidden="true"
                       className={cn(
-                        'size-11 shrink-0 rounded-lg shadow-inner',
+                        'size-8 shrink-0 rounded-md shadow-inner',
                         item.colorClassName,
                       )}
                     />
                     <span className="min-w-0">
-                      <strong className="block text-sm font-bold text-[#20382d]">
+                      <strong className="block text-xs font-bold leading-tight text-[#20382d]">
                         {item.label}
                       </strong>
-                      <span className="block text-sm text-[#718196]">
+                      <span className="block text-xs leading-tight text-[#718196]">
                         {item.description}
                       </span>
                     </span>

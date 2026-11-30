@@ -303,12 +303,44 @@ describe('integração da criação com a agenda semanal', () => {
 
     expect(first).toHaveAttribute('data-top-minutes', '180')
     expect(first).toHaveAttribute('data-height-minutes', '60')
+    expect(first).toHaveAttribute('data-card-inset-px', '4')
+    expect(first).toHaveStyle({ top: '196px', height: '56px' })
     expect(first).toHaveAttribute('data-lane', '0')
     expect(second).toHaveAttribute('data-lane', '1')
     expect(first).toHaveAttribute('data-lane-count', '2')
     expect(second).toHaveAttribute('data-lane-count', '2')
     expect(afterHours).toHaveAttribute('data-top-minutes', '630')
     expect(afterHours).toHaveAttribute('data-height-minutes', '120')
+  })
+
+  it('mantém a borda da célula visível para horários intermediários', async () => {
+    apiScenario.appointments = [
+      {
+        ...createdAppointment,
+        id: 'appointment-intermediate-time',
+        startsAt: '2026-08-13T11:10:00.000Z',
+        durationMinutes: 30,
+      },
+    ]
+    renderAppointmentsPage()
+
+    const weeklyGrid = await screen.findByTestId('weekly-appointments')
+    const card = await screen.findByTestId(
+      'appointment-appointment-intermediate-time',
+    )
+    const hourCell = within(weeklyGrid)
+      .getByTestId('appointments-day-2026-08-13')
+      .querySelector('[data-hour="7"]') as HTMLElement
+
+    expect(card).toHaveAttribute('data-top-minutes', '10')
+    expect(card).toHaveAttribute('data-card-inset-px', '4')
+    expect(Number.parseFloat(card.style.top)).toBeGreaterThan(0)
+    expect(Number.parseFloat(card.style.top)).toBeGreaterThan(
+      Number.parseFloat(hourCell.style.top || '0'),
+    )
+    expect(
+      Number.parseFloat(card.style.top) + Number.parseFloat(card.style.height),
+    ).toBeLessThan(Number.parseFloat(hourCell.style.height))
   })
 
   it('quebra uma turma simultânea em linhas e exibe somente o primeiro nome', async () => {
@@ -425,7 +457,7 @@ describe('integração da criação com a agenda semanal', () => {
     expect(cardCell).toHaveClass('border-transparent')
   })
 
-  it('exibe a legenda completa e mantém a matriz rolável em telas estreitas', async () => {
+  it('exibe a tarja compacta afixada e mantém a matriz rolável em telas estreitas', async () => {
     renderAppointmentsPage()
 
     const weeklyGrid = await screen.findByTestId('weekly-appointments')
@@ -433,16 +465,32 @@ describe('integração da criação com a agenda semanal', () => {
 
     expect(legend).toHaveTextContent('Aguardando atendimento')
     expect(legend).toHaveTextContent('Paciente agendado')
+    expect(legend).toHaveTextContent('Em atendimento')
+    expect(legend).toHaveTextContent('Atendimento em andamento')
     expect(legend).toHaveTextContent('Atendida')
     expect(legend).toHaveTextContent('Atendimento realizado')
     expect(legend).toHaveTextContent('Cancelado')
     expect(legend).toHaveTextContent('Agendamento cancelado')
     expect(legend).toHaveTextContent('Falta')
     expect(legend).toHaveTextContent('Paciente não compareceu')
-    expect(legend.querySelectorAll('li')).toHaveLength(4)
+    expect(legend.querySelectorAll('li')).toHaveLength(5)
+    expect(legend).toHaveAttribute('data-legend-position', 'fixed')
+    expect(legend).toHaveAttribute('data-legend-density', 'compact')
+    expect(legend).toHaveAttribute('data-legend-reserved-space', 'true')
+    expect(legend).toHaveClass('fixed', 'bottom-0', 'bg-white/95')
+    expect(legend.className).toContain(
+      'min-[981px]:left-[var(--app-sidebar-width)]',
+    )
+    expect(legend.querySelectorAll('li > span[aria-hidden="true"]')).toHaveLength(5)
+    expect(
+      legend.querySelectorAll('li > span[aria-hidden="true"].size-8'),
+    ).toHaveLength(5)
     expect(
       within(weeklyGrid).getByTestId('weekly-appointments-scroll'),
-    ).toHaveClass('overflow-x-auto')
+    ).toHaveClass('overflow-x-auto', 'pb-20', 'sm:pb-32')
+    expect(
+      within(weeklyGrid).getByTestId('weekly-appointments-scroll'),
+    ).toHaveClass('max-[639px]:pb-56')
     expect(
       within(weeklyGrid).getByTestId('weekly-appointments-scroll')
         .firstElementChild,
@@ -523,7 +571,7 @@ describe('integração da criação com a agenda semanal', () => {
     ['FALTA', 'bg-appointment-red', 'text-white'],
     ['REAGENDADO', 'bg-appointment-yellow', 'text-black'],
     ['CANCELADO', 'bg-appointment-graphite', 'text-white'],
-    ['ATENDENDO', 'bg-appointment-green', 'text-white'],
+    ['ATENDENDO', 'bg-appointment-blue', 'text-white'],
     ['FINALIZADO', 'bg-appointment-green', 'text-white'],
   ] as const)(
     'aplica o token visual e o contraste do status %s',

@@ -48,6 +48,7 @@
   --color-agenda-surface-strong: var(--agenda-surface-strong);
   --color-appointment-yellow: var(--appointment-yellow);
   --color-appointment-green: var(--appointment-green);
+  --color-appointment-blue: var(--appointment-blue);
   --color-appointment-graphite: var(--appointment-graphite);
   --color-appointment-red: var(--appointment-red);
   --color-appointment-scheduled: var(--appointment-scheduled);
@@ -109,6 +110,7 @@
   --agenda-surface-strong: #242528;
   --appointment-yellow: #ffcf2e;
   --appointment-green: #069b6d;
+  --appointment-blue: #2563eb;
   --appointment-graphite: #2f3032;
   --appointment-red: #f51f3d;
   --appointment-scheduled: var(--appointment-green);

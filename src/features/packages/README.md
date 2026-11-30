@@ -84,6 +84,18 @@ autoridade para validar clínica, unidade, paciente, pacote e permissões. A
 validação correspondente no backend é uma dependência da API irmã e não está
 presente neste checkout.
 
+A experiência visual do fluxo organiza a contratação em unidade, paciente,
+pacote, data inicial, horário, profissional opcional e dias efetivos. A ação
+`Gerar prévia` continua sendo não reservante e a confirmação usa os mesmos
+adaptadores, fingerprint e chave de idempotência já definidos no contrato. A
+interface orienta o preenchimento e os estados de carregamento/erro, mas não é
+fonte de autorização, escopo de clínica/unidade ou integridade da contratação.
+O seletor de horário apresenta somente horas inteiras entre `07:00` e `20:00`,
+sem intervalos de meia hora; a API continua sendo a autoridade final para
+validar o horário recebido.
+Em viewport estreita, os campos se reorganizam em uma coluna e as ações do
+topbar permanecem acessíveis sem exigir uma rota ou contrato alternativo.
+
 O backend gera exatamente a quantidade de sessões percorrendo os dias efetivos
 no fuso da unidade, reutiliza as regras do agendamento manual e grava uma
 contratação com snapshot imutável. Feriados, funcionamento e bloqueios de
