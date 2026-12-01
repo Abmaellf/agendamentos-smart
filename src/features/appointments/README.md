@@ -62,6 +62,23 @@ A consulta de agenda só inicia após a sessão. O diálogo usa `skip` enquanto
 fechado e a mutação de criação invalida
 `Appointment/LIST`, fazendo a semana visível ser consultada novamente.
 
+### Apresentação mobile
+
+Na rota `/appointments`, a viewport compacta apresenta uma data por vez. O
+topbar usa navegação diária (`Dia anterior`/`Próximo dia`) e mantém a seleção
+direta de data; a viewport ampla continua usando navegação semanal. No mobile,
+a pesquisa global, `Hoje`, o agendamento manual `Agendar` e o seletor
+`Semana`/`Dia`/`Lista` não são exibidos nessa rota. `Agendamento de Pacotes`,
+notificações, perfil e menu lateral continuam acessíveis. Essa diferença é
+somente de apresentação e não altera a autorização ou os contratos da API.
+O calendário mobile mantém uma única coluna com a régua de horários afixada na
+lateral da matriz durante a rolagem e remove o bloco decorativo grande do
+calendário do cabeçalho. A legenda fica recolhida no botão `Status`; ao abrir,
+apresenta amarelo (`AGENDADO`/`REAGENDADO`), azul (`ATENDENDO`), verde
+(`FINALIZADO`), grafite (`CANCELADO`) e vermelho (`FALTA`) com rótulo e
+descrição, sem filtrar ou alterar agendamentos. A legenda desktop continua
+expandida e fixa conforme sua composição vigente.
+
 ### Iniciar atendimentos da hora corrente
 
 Cada combinação de dia e hora da agenda permanece sem linha roxa no estado

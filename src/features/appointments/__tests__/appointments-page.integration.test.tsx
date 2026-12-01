@@ -23,6 +23,21 @@ function renderAppointmentsPage() {
   )
 }
 
+function setCompactViewport(matches = true) {
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) =>
+    ({
+      matches: query === '(max-width: 980px)' ? matches : false,
+      media: query,
+      onchange: null,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+      dispatchEvent: () => false,
+    }) as MediaQueryList,
+  )
+}
+
 async function chooseOption(
   user: UserEvent,
   label: RegExp,
@@ -67,6 +82,7 @@ describe('integração da criação com a agenda semanal', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+    vi.restoreAllMocks()
   })
 
   it('WB-16 refaz a consulta e apresenta uma única vez o agendamento criado', async () => {
@@ -223,6 +239,134 @@ describe('integração da criação com a agenda semanal', () => {
     expect(screen.getByTestId('appointments-view-menu')).toHaveClass(
       'max-[720px]:w-full',
     )
+  })
+
+  it('renderiza somente o dia selecionado e simplifica os controles no mobile', async () => {
+    setCompactViewport()
+    apiScenario.appointments = [
+      {
+        ...createdAppointment,
+        startsAt: '2026-08-13T14:00:00.000Z',
+      },
+      {
+        ...createdAppointment,
+        id: 'appointment-next-day',
+        startsAt: '2026-08-14T14:00:00.000Z',
+      },
+    ]
+    const user = userEvent.setup()
+    renderAppointmentsPage()
+
+    const dailyGrid = await screen.findByTestId('weekly-appointments')
+    expect(dailyGrid).toHaveAttribute('data-agenda-mode', 'day')
+    expect(dailyGrid).toHaveAttribute('aria-label', 'Agenda do dia')
+    expect(within(dailyGrid).getAllByRole('columnheader')).toHaveLength(1)
+    expect(
+      within(dailyGrid).getByTestId('appointments-day-header-2026-08-13'),
+    ).toBeVisible()
+    expect(
+      within(dailyGrid).queryByTestId('appointments-day-header-2026-08-14'),
+    ).not.toBeInTheDocument()
+    expect(within(dailyGrid).getAllByRole('region')).toHaveLength(1)
+    expect(screen.queryByTestId('appointments-header-icon')).not.toBeInTheDocument()
+    expect(screen.queryByRole('group', { name: 'Visualização da agenda' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Hoje' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /novo agendamento/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /agendamento de pacotes/i })).toBeVisible()
+    expect(screen.getByText('Visualize e gerencie os atendimentos do dia.')).toBeVisible()
+
+    const timeRuler = within(dailyGrid).getByTestId(
+      'weekly-appointments-time-ruler',
+    )
+    expect(timeRuler).toHaveAttribute('data-ruler-position', 'sticky')
+    expect(timeRuler).toHaveClass('sticky', 'left-0')
+    expect(timeRuler).toHaveTextContent('07:00')
+    expect(timeRuler).toHaveTextContent('20:00')
+
+    await user.click(screen.getByRole('button', { name: 'Próximo dia' }))
+
+    expect(
+      await within(screen.getByTestId('weekly-appointments')).findByTestId(
+        'appointments-day-header-2026-08-14',
+      ),
+    ).toBeVisible()
+    expect(
+      screen.queryByTestId('appointments-day-header-2026-08-13'),
+    ).not.toBeInTheDocument()
+    expect(screen.getByTestId('appointment-appointment-next-day')).toBeVisible()
+  })
+
+  it('mantém a legenda de status recolhida e abre a lista informativa no mobile', async () => {
+    setCompactViewport()
+    const user = userEvent.setup()
+    renderAppointmentsPage()
+
+    const dailyGrid = await screen.findByTestId('weekly-appointments')
+    const toggle = within(dailyGrid).getByTestId('appointments-status-toggle')
+    const queryCount = apiScenario.appointmentQueries.length
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByTestId('appointments-status-list')).not.toBeInTheDocument()
+
+    await user.click(toggle)
+
+    const list = await screen.findByTestId('appointments-status-list')
+    expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    expect(list.querySelectorAll('li')).toHaveLength(5)
+    expect(list).toHaveTextContent('Aguardando atendimento')
+    expect(list).toHaveTextContent('Em atendimento')
+    expect(list).toHaveTextContent('Atendida')
+    expect(list).toHaveTextContent('Cancelado')
+    expect(list).toHaveTextContent('Falta')
+    expect(list.querySelector('[data-statuses="AGENDADO, REAGENDADO"]')).toBeTruthy()
+    expect(list.querySelector('[data-statuses="ATENDENDO"]')).toBeTruthy()
+    expect(list.querySelector('[data-statuses="FINALIZADO"]')).toBeTruthy()
+    expect(list.querySelector('[data-statuses="CANCELADO"]')).toBeTruthy()
+    expect(list.querySelector('[data-statuses="FALTA"]')).toBeTruthy()
+    expect(apiScenario.appointmentQueries).toHaveLength(queryCount)
+
+    await user.keyboard('{Escape}')
+
+    await waitFor(() =>
+      expect(screen.queryByTestId('appointments-status-list')).not.toBeInTheDocument(),
+    )
+    expect(toggle).toHaveFocus()
+
+    await user.click(toggle)
+    expect(await screen.findByTestId('appointments-status-list')).toBeVisible()
+    await user.click(toggle)
+    await waitFor(() =>
+      expect(screen.queryByTestId('appointments-status-list')).not.toBeInTheDocument(),
+    )
+
+    await user.click(toggle)
+    await user.click(screen.getByTestId('appointments-header'))
+    await waitFor(() =>
+      expect(screen.queryByTestId('appointments-status-list')).not.toBeInTheDocument(),
+    )
+  })
+
+  it('refaz a consulta quando a navegação diária atravessa outra semana', async () => {
+    setCompactViewport()
+    const user = userEvent.setup()
+    renderAppointmentsPage()
+
+    await screen.findByTestId('weekly-appointments')
+    const initialQueryCount = apiScenario.appointmentQueries.length
+
+    for (let index = 0; index < 4; index += 1) {
+      await user.click(screen.getByRole('button', { name: 'Próximo dia' }))
+    }
+
+    await waitFor(() =>
+      expect(apiScenario.appointmentQueries.length).toBeGreaterThan(
+        initialQueryCount,
+      ),
+    )
+    expect(
+      await screen.findByTestId('appointments-day-header-2026-08-17'),
+    ).toBeVisible()
   })
 
   it('renderiza a matriz semanal com régua horária, cabeçalhos e o dia atual', async () => {

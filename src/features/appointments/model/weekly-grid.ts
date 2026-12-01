@@ -297,3 +297,22 @@ export function buildWeeklyAppointmentGrid(
     }
   })
 }
+
+export function buildDailyAppointmentGrid(
+  appointments: Appointment[],
+  date: Date,
+): WeeklyGridDay[] {
+  const key = format(date, 'yyyy-MM-dd')
+
+  return [
+    {
+      key,
+      date,
+      appointments: placeAppointments(
+        appointments.filter(
+          (appointment) => appointmentLocalDateKey(appointment) === key,
+        ),
+      ),
+    },
+  ]
+}

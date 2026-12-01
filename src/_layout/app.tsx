@@ -1,37 +1,19 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Outlet } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 
 import { AppSidebar } from '@/components/AppSidebar'
 import { AppTopbar } from '@/components/AppTopbar'
 
 import { AppShellDateProvider } from './app-shell-context'
-
-function isCompactViewport() {
-  return (
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(max-width: 980px)').matches
-  )
-}
+import { useCompactViewport } from './use-compact-viewport'
 
 export function AppLayout() {
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false)
   const [isCompactSidebarOpen, setIsCompactSidebarOpen] = useState(false)
-  const [compactViewport, setCompactViewport] = useState(isCompactViewport)
   const menuTriggerRef = useRef<HTMLButtonElement>(null)
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
-      return
-    }
-
-    const mediaQuery = window.matchMedia('(max-width: 980px)')
-    const updateViewport = () => setCompactViewport(mediaQuery.matches)
-    updateViewport()
-    mediaQuery.addEventListener?.('change', updateViewport)
-
-    return () => mediaQuery.removeEventListener?.('change', updateViewport)
-  }, [])
+  const compactViewport = useCompactViewport()
+  const location = useLocation()
 
   function closeCompactSidebar() {
     setIsCompactSidebarOpen(false)
@@ -73,6 +55,7 @@ export function AppLayout() {
             isSidebarCollapsed={isSidebarCollapsed}
             isCompactSidebarOpen={isCompactSidebarOpen}
             isCompactViewport={compactViewport}
+            isAppointmentsRoute={location.pathname === '/appointments'}
             onToggleSidebar={() =>
               setIsSidebarCollapsed((collapsed) => !collapsed)
             }

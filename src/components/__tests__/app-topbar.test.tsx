@@ -82,6 +82,28 @@ describe('AppTopbar', () => {
     expect(screen.getByRole('button', { name: /notificações/i })).toBeVisible()
   })
 
+  it('simplifica o topbar da agenda mobile e navega por dia', async () => {
+    const user = userEvent.setup()
+    renderTopbar({ isCompactViewport: true, isAppointmentsRoute: true })
+
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Hoje' })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /novo agendamento/i }),
+    ).not.toBeInTheDocument()
+    expect(
+      await screen.findByRole('button', { name: /agendamento de pacotes/i }),
+    ).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Dia anterior' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Próximo dia' })).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Próximo dia' }))
+    expect(screen.getByText('14 de Agosto de 2026')).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: 'Dia anterior' }))
+    expect(screen.getByText('13 de Agosto de 2026')).toBeVisible()
+  })
+
   it('reutiliza o diálogo de agendamento quando a sessão está disponível', async () => {
     const user = userEvent.setup()
     renderTopbar()
