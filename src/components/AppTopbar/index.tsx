@@ -24,6 +24,7 @@ export interface AppTopbarProps {
   isSidebarCollapsed: boolean
   isCompactSidebarOpen: boolean
   isCompactViewport: boolean
+  isAppointmentsRoute?: boolean
   onToggleSidebar: () => void
   onOpenCompactSidebar: () => void
   notificationCount?: number
@@ -47,6 +48,7 @@ export function AppTopbar({
   isSidebarCollapsed,
   isCompactSidebarOpen,
   isCompactViewport,
+  isAppointmentsRoute = false,
   onToggleSidebar,
   onOpenCompactSidebar,
   notificationCount,
@@ -54,9 +56,10 @@ export function AppTopbar({
   const searchInputId = 'app-shell-search'
   const searchInputRef = useRef<HTMLInputElement>(null)
   const [searchTerm, setSearchTerm] = useState('')
-  const { selectedDate, setSelectedDate, goToToday, moveByWeek } =
+  const { selectedDate, setSelectedDate, goToToday, moveByDay, moveByWeek } =
     useAppShellDate()
   const { data: session } = useGetAppointmentSessionQuery()
+  const isMobileAppointments = isCompactViewport && isAppointmentsRoute
 
   useEffect(() => {
     function focusSearch(event: KeyboardEvent) {
@@ -111,36 +114,40 @@ export function AppTopbar({
         <Menu aria-hidden="true" className="size-6" />
       </Button>
 
-      <div className="relative min-w-48 flex-1 basis-full md:basis-auto">
-        <Search
-          aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-[#71877b]"
-        />
-        <Input
-          ref={searchInputRef}
-          id={searchInputId}
-          type="search"
-          aria-label="Buscar na aplicação"
-          placeholder="Buscar paciente, serviço ou horário..."
-          value={searchTerm}
-          onChange={(event) => setSearchTerm(event.target.value)}
-          className="h-11 rounded-xl border-[#dce8e1] bg-[#f7faf8] pr-16 pl-10 text-sm text-[#20382d] shadow-none placeholder:text-[#71877b] focus-visible:border-[#78c85e] focus-visible:ring-[#78c85e]/30"
-        />
-        <kbd className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 rounded-md border border-[#dce8e1] bg-white px-2 py-1 text-xs font-medium text-[#71877b]">
-          ⌘ K
-        </kbd>
-      </div>
+      {!isMobileAppointments ? (
+        <div className="relative min-w-48 flex-1 basis-full md:basis-auto">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-[#71877b]"
+          />
+          <Input
+            ref={searchInputRef}
+            id={searchInputId}
+            type="search"
+            aria-label="Buscar na aplicação"
+            placeholder="Buscar paciente, serviço ou horário..."
+            value={searchTerm}
+            onChange={(event) => setSearchTerm(event.target.value)}
+            className="h-11 rounded-xl border-[#dce8e1] bg-[#f7faf8] pr-16 pl-10 text-sm text-[#20382d] shadow-none placeholder:text-[#71877b] focus-visible:border-[#78c85e] focus-visible:ring-[#78c85e]/30"
+          />
+          <kbd className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 rounded-md border border-[#dce8e1] bg-white px-2 py-1 text-xs font-medium text-[#71877b]">
+            ⌘ K
+          </kbd>
+        </div>
+      ) : null}
 
       <div className="flex min-w-0 items-center gap-2 max-[720px]:order-3 max-[720px]:w-full max-[720px]:justify-center">
-        <Button
-          type="button"
-          variant="outline"
-          onClick={goToToday}
-          className="h-11 rounded-xl border-[#dce8e1] bg-white px-3 text-[#20382d] shadow-sm hover:bg-[#edf8f2] hover:text-[#143f32]"
-        >
-          <CalendarDays aria-hidden="true" className="size-4" />
-          <span>Hoje</span>
-        </Button>
+        {!isMobileAppointments ? (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={goToToday}
+            className="h-11 rounded-xl border-[#dce8e1] bg-white px-3 text-[#20382d] shadow-sm hover:bg-[#edf8f2] hover:text-[#143f32]"
+          >
+            <CalendarDays aria-hidden="true" className="size-4" />
+            <span>Hoje</span>
+          </Button>
+        ) : null}
 
         <nav
           aria-label="Navegação de data da agenda"
@@ -150,8 +157,10 @@ export function AppTopbar({
             type="button"
             variant="ghost"
             size="icon"
-            aria-label="Semana anterior"
-            onClick={() => moveByWeek(-1)}
+            aria-label={isMobileAppointments ? 'Dia anterior' : 'Semana anterior'}
+            onClick={() =>
+              isMobileAppointments ? moveByDay(-1) : moveByWeek(-1)
+            }
             className="size-11 shrink-0 rounded-xl text-[#355746] hover:bg-[#edf8f2] hover:text-[#143f32]"
           >
             <ChevronLeft aria-hidden="true" />
@@ -179,8 +188,10 @@ export function AppTopbar({
             type="button"
             variant="ghost"
             size="icon"
-            aria-label="Próxima semana"
-            onClick={() => moveByWeek(1)}
+            aria-label={isMobileAppointments ? 'Próximo dia' : 'Próxima semana'}
+            onClick={() =>
+              isMobileAppointments ? moveByDay(1) : moveByWeek(1)
+            }
             className="size-11 shrink-0 rounded-xl text-[#355746] hover:bg-[#edf8f2] hover:text-[#143f32]"
           >
             <ChevronRight aria-hidden="true" />
@@ -191,12 +202,14 @@ export function AppTopbar({
       <div className="ml-auto flex items-center gap-2 max-[720px]:order-2">
         {session ? (
           <div className="flex min-w-0 flex-wrap items-center gap-2 max-[720px]:order-2 max-[720px]:w-full max-[720px]:justify-start">
-            <CreateAppointmentDialog
-              session={session}
-              defaultDate={dateValue}
-              triggerLabel="Agendar"
-              triggerAriaLabel="Novo agendamento"
-            />
+            {!isMobileAppointments ? (
+              <CreateAppointmentDialog
+                session={session}
+                defaultDate={dateValue}
+                triggerLabel="Agendar"
+                triggerAriaLabel="Novo agendamento"
+              />
+            ) : null}
             <PackageAppointmentDialog
               session={session}
               defaultDate={dateValue}

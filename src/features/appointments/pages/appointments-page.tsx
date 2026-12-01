@@ -4,6 +4,7 @@ import {
   CalendarDays,
   CalendarRange,
   CheckCircle2,
+  ChevronDown,
   CircleAlert,
   List,
   LoaderCircle,
@@ -15,9 +16,15 @@ import { Helmet } from 'react-helmet-async'
 import type { AppointmentStatus } from '@/@types/appointment'
 import type { Appointment } from '@/@types/appointment'
 import { useAppShellDate } from '@/_layout/app-shell-context'
+import { useCompactViewport } from '@/_layout/use-compact-viewport'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover'
 import {
   useGetUnitsQuery,
   useGetAppointmentSessionQuery,
@@ -31,6 +38,7 @@ import { startCurrentHourErrorMessage } from '../model/appointment-errors'
 import { getCurrentHourContext } from '../model/current-hour'
 
 import {
+  buildDailyAppointmentGrid,
   buildVisualAppointmentLayout,
   buildWeeklyAppointmentGrid,
   WEEK_GRID_END_HOUR,
@@ -67,26 +75,31 @@ const legendItems = [
     label: 'Aguardando atendimento',
     description: 'Paciente agendado',
     colorClassName: 'bg-appointment-yellow',
+    statuses: 'AGENDADO, REAGENDADO',
   },
   {
     label: 'Em atendimento',
     description: 'Atendimento em andamento',
     colorClassName: 'bg-appointment-blue',
+    statuses: 'ATENDENDO',
   },
   {
     label: 'Atendida',
     description: 'Atendimento realizado',
     colorClassName: 'bg-appointment-green',
+    statuses: 'FINALIZADO',
   },
   {
     label: 'Cancelado',
     description: 'Agendamento cancelado',
     colorClassName: 'bg-appointment-graphite',
+    statuses: 'CANCELADO',
   },
   {
     label: 'Falta',
     description: 'Paciente não compareceu',
     colorClassName: 'bg-appointment-red',
+    statuses: 'FALTA',
   },
 ] as const
 
@@ -120,6 +133,7 @@ const APPOINTMENT_CARD_INSET_PX = 4
 
 export function AppointmentsPage() {
   const { selectedDate } = useAppShellDate()
+  const isCompactViewport = useCompactViewport()
   const weekStart = startOfWeek(selectedDate, { weekStartsOn: 1 })
   const weekEnd = addDays(weekStart, 7)
 
@@ -142,8 +156,11 @@ export function AppointmentsPage() {
   const failed = sessionQuery.isError || appointmentsQuery.isError
   const appointments = appointmentsQuery.data ?? []
   const weeklyGrid = useMemo(
-    () => buildWeeklyAppointmentGrid(appointments, weekStart),
-    [appointments, weekStart],
+    () =>
+      isCompactViewport
+        ? buildDailyAppointmentGrid(appointments, selectedDate)
+        : buildWeeklyAppointmentGrid(appointments, weekStart),
+    [appointments, isCompactViewport, selectedDate, weekStart],
   )
   const firstDayColumnRef = useRef<HTMLElement | null>(null)
   const [dayColumnWidth, setDayColumnWidth] = useState(
@@ -255,6 +272,12 @@ export function AppointmentsPage() {
     ? `${session.activeUnitId}-${selectedDayKey}-${currentHourKey}`
     : null
   const todayKey = format(new Date(), 'yyyy-MM-dd')
+  const hasVisibleAppointments = weeklyGrid.some(
+    (day) => day.appointments.length > 0,
+  )
+  const gridColumnsClassName = isCompactViewport
+    ? 'grid-cols-[4.75rem_minmax(17rem,1fr)]'
+    : 'grid-cols-[4.75rem_repeat(5,minmax(13rem,1fr))]'
   const hourLabels = Array.from(
     { length: WEEK_GRID_END_HOUR - WEEK_GRID_START_HOUR },
     (_, index) => WEEK_GRID_START_HOUR + index,
@@ -401,59 +424,66 @@ export function AppointmentsPage() {
           className="flex flex-wrap items-center justify-between gap-5 bg-white px-[clamp(1rem,5vw,6.25rem)] py-5 text-[#20382d] shadow-[0_2px_5px_rgb(0_0_0_/_12%)] max-[720px]:flex-col max-[720px]:items-start max-[720px]:px-4"
         >
           <div className="flex min-w-0 items-center gap-5">
-            <div
-              aria-hidden="true"
-              className="grid size-16 shrink-0 place-items-center rounded-xl bg-brand shadow-[0_8px_18px_rgb(2_177_96_/_22%)]"
-            >
-              <CalendarDays className="size-8 text-white" />
-            </div>
+            {!isCompactViewport ? (
+              <div
+                aria-hidden="true"
+                data-testid="appointments-header-icon"
+                className="grid size-16 shrink-0 place-items-center rounded-xl bg-brand shadow-[0_8px_18px_rgb(2_177_96_/_22%)]"
+              >
+                <CalendarDays className="size-8 text-white" />
+              </div>
+            ) : null}
             <div className="min-w-0">
               <h1 className="text-[clamp(1.35rem,2vw,1.8rem)] font-bold tracking-tight">
                 Agendamentos
               </h1>
               <p className="mt-1 text-sm text-[#71877b]">
-                Visualize e gerencie os atendimentos da semana.
+                {isCompactViewport
+                  ? 'Visualize e gerencie os atendimentos do dia.'
+                  : 'Visualize e gerencie os atendimentos da semana.'}
               </p>
             </div>
           </div>
 
-          <div
-            role="group"
-            aria-label="Visualização da agenda"
-            data-testid="appointments-view-menu"
-            className="ml-auto flex shrink-0 items-center gap-1 rounded-[0.8rem] border border-[#e0e9e4] bg-white p-1 shadow-[0_4px_12px_rgb(32_56_45_/_8%)] max-[720px]:ml-0 max-[720px]:w-full"
-          >
-            <Button
-              type="button"
-              aria-pressed="true"
-              data-state="active"
-              data-view="week"
-              className="h-12 flex-1 rounded-[0.6rem] bg-brand px-5 text-base text-white shadow-[0_5px_12px_rgb(2_177_96_/_22%)] hover:bg-brand-hover focus-visible:ring-brand max-[720px]:px-3"
+          {!isCompactViewport ? (
+            <div
+              role="group"
+              aria-label="Visualização da agenda"
+              data-testid="appointments-view-menu"
+              className="ml-auto flex shrink-0 items-center gap-1 rounded-[0.8rem] border border-[#e0e9e4] bg-white p-1 shadow-[0_4px_12px_rgb(32_56_45_/_8%)] max-[720px]:ml-0 max-[720px]:w-full"
             >
-              <CalendarRange aria-hidden="true" className="size-5" />
-              Semana
-            </Button>
-            <Button
-              type="button"
-              aria-pressed="false"
-              aria-disabled="true"
-              data-view="day"
-              className="h-12 flex-1 rounded-[0.6rem] border border-transparent bg-white px-5 text-base text-[#20382d] hover:border-[#dce9e2] hover:bg-brand-muted focus-visible:ring-brand max-[720px]:px-3"
-            >
-              <CalendarDays aria-hidden="true" className="size-5" />
-              Dia
-            </Button>
-            <Button
-              type="button"
-              aria-pressed="false"
-              aria-disabled="true"
-              data-view="list"
-              className="h-12 flex-1 rounded-[0.6rem] border border-transparent bg-white px-5 text-base text-[#20382d] hover:border-[#dce9e2] hover:bg-brand-muted focus-visible:ring-brand max-[720px]:px-3"
-            >
-              <List aria-hidden="true" className="size-5" />
-              Lista
-            </Button>
-          </div>
+              <Button
+                type="button"
+                aria-pressed="true"
+                data-state="active"
+                data-view="week"
+                className="h-12 flex-1 rounded-[0.6rem] bg-brand px-5 text-base text-white shadow-[0_5px_12px_rgb(2_177_96_/_22%)] hover:bg-brand-hover focus-visible:ring-brand max-[720px]:px-3"
+              >
+                <CalendarRange aria-hidden="true" className="size-5" />
+                Semana
+              </Button>
+              <Button
+                type="button"
+                aria-pressed="false"
+                aria-disabled="true"
+                data-view="day"
+                className="h-12 flex-1 rounded-[0.6rem] border border-transparent bg-white px-5 text-base text-[#20382d] hover:border-[#dce9e2] hover:bg-brand-muted focus-visible:ring-brand max-[720px]:px-3"
+              >
+                <CalendarDays aria-hidden="true" className="size-5" />
+                Dia
+              </Button>
+              <Button
+                type="button"
+                aria-pressed="false"
+                aria-disabled="true"
+                data-view="list"
+                className="h-12 flex-1 rounded-[0.6rem] border border-transparent bg-white px-5 text-base text-[#20382d] hover:border-[#dce9e2] hover:bg-brand-muted focus-visible:ring-brand max-[720px]:px-3"
+              >
+                <List aria-hidden="true" className="size-5" />
+                Lista
+              </Button>
+            </div>
+          ) : null}
         </header>
 
         {loading ? (
@@ -497,26 +527,32 @@ export function AppointmentsPage() {
           </Alert>
         ) : null}
 
-        {!loading && !failed && appointments.length === 0 ? (
+        {!loading && !failed && !hasVisibleAppointments ? (
           <Card className={`${feedbackPanelClassName} gap-0 shadow-none`}>
             <CardContent className="p-0 text-center">
-              Nenhum agendamento nesta semana.
+              {isCompactViewport
+                ? 'Nenhum agendamento neste dia.'
+                : 'Nenhum agendamento nesta semana.'}
             </CardContent>
           </Card>
         ) : null}
 
         {!loading && !failed ? (
           <section
-            aria-label="Agenda semanal"
+            aria-label={isCompactViewport ? 'Agenda do dia' : 'Agenda semanal'}
             data-testid="weekly-appointments"
+            data-agenda-mode={isCompactViewport ? 'day' : 'week'}
             className="mx-4 mt-3 overflow-hidden rounded-2xl border border-[#dfe9ef] bg-white shadow-[0_8px_24px_rgb(40_72_91_/_8%)]"
           >
             <div
               data-testid="weekly-appointments-scroll"
-              className="overflow-x-auto pb-20 max-[639px]:pb-56 sm:pb-32 lg:pb-20"
+              className={cn(
+                'overflow-x-auto pb-20 max-[639px]:pb-56 sm:pb-32 lg:pb-20',
+                isCompactViewport ? 'pb-8 max-[639px]:pb-8 sm:pb-8' : null,
+              )}
             >
-              <div className="min-w-[70rem]">
-                <div className="grid grid-cols-[4.75rem_repeat(5,minmax(13rem,1fr))] border-b border-[#dfe9ef] bg-[#f8fbfd]">
+              <div className={cn('min-w-[70rem]', isCompactViewport && 'min-w-[22rem]')}>
+                <div className={cn('grid border-b border-[#dfe9ef] bg-[#f8fbfd]', gridColumnsClassName)}>
                   <div
                     className="border-r border-[#dfe9ef]"
                     aria-hidden="true"
@@ -568,11 +604,15 @@ export function AppointmentsPage() {
                   })}
                 </div>
 
-                <div className="grid grid-cols-[4.75rem_repeat(5,minmax(13rem,1fr))]">
+                <div className={cn('grid', gridColumnsClassName)}>
                   <div
                     data-testid="weekly-appointments-time-ruler"
                     aria-label="Régua de horários da agenda"
-                    className="relative border-r border-[#dfe9ef] bg-[#f8fbfd] text-right text-xs font-semibold text-[#53657a]"
+                    data-ruler-position={isCompactViewport ? 'sticky' : 'static'}
+                    className={cn(
+                      'relative border-r border-[#dfe9ef] bg-[#f8fbfd] text-right text-xs font-semibold text-[#53657a]',
+                      isCompactViewport && 'sticky left-0 z-[5] bg-[#f8fbfd]',
+                    )}
                     style={{ minHeight: `${matrixHeight}px` }}
                   >
                     {visualHourRows.map((row) => (
@@ -632,7 +672,12 @@ export function AppointmentsPage() {
                     data-testid="weekly-appointments-matrix"
                     role="grid"
                     aria-label="Matriz horária de agendamentos"
-                    className="relative col-span-5 grid grid-cols-5 overflow-visible"
+                    className={cn(
+                      'relative overflow-visible',
+                      isCompactViewport
+                        ? 'col-span-1 grid grid-cols-1'
+                        : 'col-span-5 grid grid-cols-5',
+                    )}
                     style={{ minHeight: `${matrixHeight}px` }}
                   >
                     <div
@@ -947,36 +992,95 @@ export function AppointmentsPage() {
               </div>
             </div>
 
-            <aside
-              aria-label="Legenda dos estados da agenda"
-              data-testid="appointments-legend"
-              data-legend-position="fixed"
-              data-legend-density="compact"
-              data-legend-reserved-space="true"
-              className="fixed right-0 bottom-0 left-0 z-40 min-w-0 border-t border-[#dfe9ef] bg-white/95 px-4 py-3 shadow-[0_-6px_14px_rgb(40_72_91_/_10%)] backdrop-blur min-[981px]:left-[var(--app-sidebar-width)]"
-            >
-              <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                {legendItems.map((item) => (
-                  <li key={item.label} className="flex min-w-0 items-center gap-2">
-                    <span
-                      aria-hidden="true"
-                      className={cn(
-                        'size-8 shrink-0 rounded-md shadow-inner',
-                        item.colorClassName,
-                      )}
-                    />
-                    <span className="min-w-0">
-                      <strong className="block text-xs font-bold leading-tight text-[#20382d]">
-                        {item.label}
-                      </strong>
-                      <span className="block text-xs leading-tight text-[#718196]">
-                        {item.description}
+            {isCompactViewport ? (
+              <div
+                data-testid="appointments-legend"
+                data-legend-position="disclosure"
+                data-legend-density="compact"
+                className="flex justify-end border-t border-[#dfe9ef] bg-white px-4 py-3"
+              >
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      data-testid="appointments-status-toggle"
+                      aria-label="Status"
+                      aria-controls="appointments-status-list"
+                      className="h-10 rounded-xl border-[#dce8e1] px-4 text-[#20382d] shadow-sm hover:bg-[#edf8f2] hover:text-[#143f32]"
+                    >
+                      Status
+                      <ChevronDown aria-hidden="true" className="size-4" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent
+                    id="appointments-status-list"
+                    data-testid="appointments-status-list"
+                    aria-label="Legenda dos estados da agenda"
+                    align="end"
+                    side="top"
+                    className="w-[min(22rem,calc(100vw-2rem))] max-h-[min(28rem,calc(100vh-8rem))] overflow-y-auto p-3"
+                  >
+                    <ul className="grid gap-3">
+                      {legendItems.map((item) => (
+                        <li
+                          key={item.label}
+                          data-statuses={item.statuses}
+                          className="flex min-w-0 items-start gap-3"
+                        >
+                          <span
+                            aria-hidden="true"
+                            className={cn(
+                              'mt-0.5 size-8 shrink-0 rounded-md shadow-inner',
+                              item.colorClassName,
+                            )}
+                          />
+                          <span className="min-w-0">
+                            <strong className="block text-sm font-bold leading-tight text-[#20382d]">
+                              {item.label}
+                            </strong>
+                            <span className="block text-xs leading-tight text-[#718196]">
+                              {item.description}
+                            </span>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </PopoverContent>
+                </Popover>
+              </div>
+            ) : (
+              <aside
+                aria-label="Legenda dos estados da agenda"
+                data-testid="appointments-legend"
+                data-legend-position="fixed"
+                data-legend-density="compact"
+                data-legend-reserved-space="true"
+                className="fixed right-0 bottom-0 left-0 z-40 min-w-0 border-t border-[#dfe9ef] bg-white/95 px-4 py-3 shadow-[0_-6px_14px_rgb(40_72_91_/_10%)] backdrop-blur min-[981px]:left-[var(--app-sidebar-width)]"
+              >
+                <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                  {legendItems.map((item) => (
+                    <li key={item.label} className="flex min-w-0 items-center gap-2">
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          'size-8 shrink-0 rounded-md shadow-inner',
+                          item.colorClassName,
+                        )}
+                      />
+                      <span className="min-w-0">
+                        <strong className="block text-xs font-bold leading-tight text-[#20382d]">
+                          {item.label}
+                        </strong>
+                        <span className="block text-xs leading-tight text-[#718196]">
+                          {item.description}
+                        </span>
                       </span>
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </aside>
+                    </li>
+                  ))}
+                </ul>
+              </aside>
+            )}
           </section>
         ) : null}
       </main>

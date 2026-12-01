@@ -13,6 +13,7 @@ Este diretório concentra os documentos transversais do sistema. Os detalhes loc
 - [Acesso ao banco de produção via túnel SSH](acesso-banco-producao-via-tunel-ssh.md): topologia, passo a passo, configuração do cliente PostgreSQL e cuidados de segurança.
 - [Refatoração da página de login](refacto-pagina-login.md): passo a passo da branch `refacto/pagina-login`, comparativos antes/agora, códigos, testes e limites do login/cadastro visual.
 - [Implementação de Serviços oferecidos](IMPLEMENTACAO-GERENCIAR-SERVICOS-OFERECIDOS.md): passo a passo completo da change `gerenciar-servicos-oferecidos` no frontend e backend, com contratos, códigos, comparativos antes/agora, integridade, cache e verificações.
+- [Implementação da agenda mobile](IMPLEMENTACAO-CHANGE-REFATORAR-AGENDA-MOBILE.md): passo a passo completo da change `refatorar-agenda-mobile`, com comparativos antes/agora, códigos, arquitetura responsiva, testes, validações e pendências visuais.
 
 ## Regra de interpretação
 

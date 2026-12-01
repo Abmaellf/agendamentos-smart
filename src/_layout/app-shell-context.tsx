@@ -13,6 +13,7 @@ interface AppShellDateContextValue {
   selectedDate: Date
   setSelectedDate: Dispatch<SetStateAction<Date>>
   goToToday: () => void
+  moveByDay: (amount: number) => void
   moveByWeek: (amount: number) => void
 }
 
@@ -35,6 +36,8 @@ export function AppShellDateProvider({ children }: PropsWithChildren) {
       selectedDate,
       setSelectedDate,
       goToToday: () => setSelectedDate(new Date()),
+      moveByDay: (amount) =>
+        setSelectedDate((date) => addDays(date, amount)),
       moveByWeek: (amount) =>
         setSelectedDate((date) => addDays(date, amount * 7)),
     }),
