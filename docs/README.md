@@ -14,6 +14,7 @@ Este diretório concentra os documentos transversais do sistema. Os detalhes loc
 - [Refatoração da página de login](refacto-pagina-login.md): passo a passo da branch `refacto/pagina-login`, comparativos antes/agora, códigos, testes e limites do login/cadastro visual.
 - [Implementação de Serviços oferecidos](IMPLEMENTACAO-GERENCIAR-SERVICOS-OFERECIDOS.md): passo a passo completo da change `gerenciar-servicos-oferecidos` no frontend e backend, com contratos, códigos, comparativos antes/agora, integridade, cache e verificações.
 - [Implementação da agenda mobile](IMPLEMENTACAO-CHANGE-REFATORAR-AGENDA-MOBILE.md): passo a passo completo da change `refatorar-agenda-mobile`, com comparativos antes/agora, códigos, arquitetura responsiva, testes, validações e pendências visuais.
+- [Implementação reestruturada da agenda mobile — versão 3](IMPLEMENTACAO-CHANGE-REFATORAR-AGENDA-MOBILE-REESTRUTURADO-VERSAO-3.md): versão ampliada e atualizada do guia da change `refatorar-agenda-mobile`, preservando o registro-base e detalhando os refinamentos aplicados de topo, régua, `Iniciar todos` e `Status`, com código anterior, código atual, testes, validações e bloqueio visual documentado.
 
 ## Regra de interpretação
 

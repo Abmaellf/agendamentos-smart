@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Route, Routes } from 'react-router-dom'
@@ -58,7 +58,12 @@ describe('ação coletiva da hora corrente', () => {
     ).not.toBeInTheDocument()
 
     await user.click(toggle)
-    expect(screen.getByTestId('start-current-hour-action')).toBeVisible()
+    const surface = await screen.findByTestId('start-current-hour-surface')
+    expect(surface).toBeVisible()
+    expect(
+      within(surface).getByTestId('start-current-hour-action'),
+    ).toBeVisible()
+    expect(apiScenario.startCurrentHourRequests).toHaveLength(0)
 
     await user.click(screen.getByTestId('start-current-hour-action'))
 

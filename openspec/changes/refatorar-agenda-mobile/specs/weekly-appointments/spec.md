@@ -169,3 +169,69 @@ Na agenda mobile, a data inicial e os controles de navegação MUST operar sobre
 
 - **WHEN** a pessoa escolher uma data pelo controle de calendário mobile
 - **THEN** a agenda MUST atualizar a data selecionada e apresentar somente a coluna daquela data, mantendo os controles de navegação diária disponíveis
+
+### Requirement: O topo mobile da agenda organiza as ações prioritárias
+
+Na rota de agendamentos e em viewport móvel/compacta, o topo MUST separar as ações prioritárias da navegação de data, preservando a leitura sem rolagem horizontal.
+
+#### Scenario: Faixas do topo mobile
+
+- **WHEN** uma pessoa autenticada abrir a agenda em viewport móvel/compacta
+- **THEN** a interface MUST manter o menu lateral, notificações, perfil e `Agendamento de Pacotes` acessíveis na faixa de ações, e MUST apresentar a navegação de data em uma faixa própria, sem sobreposição ou rolagem horizontal
+
+#### Scenario: Elementos da referência que não pertencem ao escopo
+
+- **WHEN** a agenda mobile for renderizada conforme a referência visual
+- **THEN** a interface MUST não adicionar o botão `Agendar atendimento`, o painel `Sugestão de resolução (mobile)`, o bloco decorativo grande do calendário, a pesquisa global, `Hoje`, o botão manual `Agendar` ou o seletor `Semana`/`Dia`/`Lista`
+
+#### Scenario: Composição desktop preservada
+
+- **WHEN** a agenda for exibida em viewport ampla
+- **THEN** a interface MUST manter a composição desktop vigente das ações, do cabeçalho e da navegação de data
+
+### Requirement: A régua mobile usa uma faixa lateral compacta
+
+Em viewport móvel/compacta, a régua de horários MUST permanecer afixada na lateral esquerda e ocupar somente a largura estável necessária para ler seus horários.
+
+#### Scenario: Largura reduzida sem perda de leitura
+
+- **WHEN** a agenda mobile exibir a matriz horária
+- **THEN** a régua MUST usar uma faixa lateral compacta, manter `07:00`, as horas intermediárias e `20:00` legíveis, e reservar o restante da largura para os cartões
+
+#### Scenario: Rolagem da matriz
+
+- **WHEN** a pessoa rolar a matriz horizontal ou verticalmente
+- **THEN** a régua MUST permanecer alinhada à lateral esquerda da área visível, com fundo opaco e prioridade visual suficiente para não ser coberta, sem esconder a área interativa dos cartões
+
+### Requirement: A ação Iniciar todos permanece visível ao abrir a hora corrente
+
+Ao abrir o acionador `+` da hora corrente, a agenda MUST apresentar a ação `Iniciar todos` integralmente visível e acionável, sem alterar dados até a confirmação.
+
+#### Scenario: Ação aberta a partir do botão mais
+
+- **WHEN** a pessoa acionar o botão circular `+` na hora corrente
+- **THEN** `Iniciar todos` MUST aparecer próximo ao acionador, com o rótulo completo, foco acessível e sem ser cortado por cartões, células, bordas ou pela rolagem da matriz
+
+#### Scenario: Ação próxima a uma borda da agenda
+
+- **WHEN** o acionador `+` estiver próximo da primeira faixa, da última faixa ou da lateral visível da agenda
+- **THEN** a superfície de `Iniciar todos` MUST ajustar sua posição dentro da área visível, permanecer totalmente legível e não cobrir a régua de horários nem impedir a interação com os cartões
+
+#### Scenario: Abertura sem envio
+
+- **WHEN** a pessoa apenas abrir ou fechar a ação pelo botão `+`
+- **THEN** a interface MUST não iniciar chamada HTTP nem modificar o status de qualquer agendamento
+
+### Requirement: O controle Status permanece arredondado e visível na agenda mobile
+
+Em viewport móvel/compacta, o acionador `Status` MUST usar formato totalmente arredondado e permanecer visível na área da agenda durante a rolagem, sem transformar sua lista informativa em filtro.
+
+#### Scenario: Controle persistente e recolhido
+
+- **WHEN** a agenda mobile for exibida ou rolada
+- **THEN** o botão `Status` MUST continuar acessível em uma posição fixa ou afixada da área visível da agenda, MUST permanecer recolhido inicialmente e MUST não cobrir a régua nem os cartões
+
+#### Scenario: Lista informativa aberta
+
+- **WHEN** a pessoa acionar o botão `Status`
+- **THEN** a lista MUST abrir próxima ao controle, permanecer dentro da área visível ou permitir rolagem controlada, exibir os cinco grupos de status já definidos e não iniciar chamada HTTP nem alterar agendamentos

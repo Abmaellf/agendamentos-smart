@@ -60,6 +60,7 @@ const appointmentStatusClassNames = {
 
 const HOUR_HEIGHT_PX = 64
 const MINUTE_HEIGHT_PX = HOUR_HEIGHT_PX / 60
+const COMPACT_TIME_RULER_WIDTH_PX = 60
 
 const appointmentStatusLabels = {
   AGENDADO: 'Aguardando atendimento',
@@ -179,7 +180,6 @@ export function AppointmentsPage() {
   const [startCurrentHour, startCurrentHourState] =
     useStartCurrentHourMutation()
   const actionToggleRef = useRef<HTMLButtonElement | null>(null)
-  const actionContainerRef = useRef<HTMLDivElement | null>(null)
   const actionContextRef = useRef<string | null>(null)
 
   const currentHour = useMemo(() => {
@@ -223,17 +223,9 @@ export function AppointmentsPage() {
       actionToggleRef.current?.focus()
     }
 
-    const onPointerDown = (event: PointerEvent) => {
-      if (!actionContainerRef.current?.contains(event.target as Node)) {
-        setExpandedHourKey(null)
-      }
-    }
-
     document.addEventListener('keydown', onKeyDown)
-    document.addEventListener('pointerdown', onPointerDown)
     return () => {
       document.removeEventListener('keydown', onKeyDown)
-      document.removeEventListener('pointerdown', onPointerDown)
     }
   }, [expandedHourKey])
 
@@ -276,7 +268,7 @@ export function AppointmentsPage() {
     (day) => day.appointments.length > 0,
   )
   const gridColumnsClassName = isCompactViewport
-    ? 'grid-cols-[4.75rem_minmax(17rem,1fr)]'
+    ? 'grid-cols-[3.75rem_minmax(17rem,1fr)]'
     : 'grid-cols-[4.75rem_repeat(5,minmax(13rem,1fr))]'
   const hourLabels = Array.from(
     { length: WEEK_GRID_END_HOUR - WEEK_GRID_START_HOUR },
@@ -548,7 +540,9 @@ export function AppointmentsPage() {
               data-testid="weekly-appointments-scroll"
               className={cn(
                 'overflow-x-auto pb-20 max-[639px]:pb-56 sm:pb-32 lg:pb-20',
-                isCompactViewport ? 'pb-8 max-[639px]:pb-8 sm:pb-8' : null,
+                isCompactViewport
+                  ? 'pb-24 max-[639px]:pb-24 sm:pb-24'
+                  : null,
               )}
             >
               <div className={cn('min-w-[70rem]', isCompactViewport && 'min-w-[22rem]')}>
@@ -609,11 +603,19 @@ export function AppointmentsPage() {
                     data-testid="weekly-appointments-time-ruler"
                     aria-label="Régua de horários da agenda"
                     data-ruler-position={isCompactViewport ? 'sticky' : 'static'}
+                    data-ruler-width={
+                      isCompactViewport ? 'compact' : 'desktop'
+                    }
                     className={cn(
-                      'relative border-r border-[#dfe9ef] bg-[#f8fbfd] text-right text-xs font-semibold text-[#53657a]',
+                      'relative w-full border-r border-[#dfe9ef] bg-[#f8fbfd] text-right text-xs font-semibold text-[#53657a]',
                       isCompactViewport && 'sticky left-0 z-[5] bg-[#f8fbfd]',
                     )}
-                    style={{ minHeight: `${matrixHeight}px` }}
+                    style={{
+                      minHeight: `${matrixHeight}px`,
+                      width: isCompactViewport
+                        ? `${COMPACT_TIME_RULER_WIDTH_PX}px`
+                        : undefined,
+                    }}
                   >
                     {visualHourRows.map((row) => (
                       <div
@@ -816,7 +818,6 @@ export function AppointmentsPage() {
 
                           {isCurrentHourDay && currentRow && currentHour ? (
                             <div
-                              ref={actionContainerRef}
                               data-testid="start-current-hour-container"
                               data-action-anchor="current-hour-group-bottom-right"
                               className="pointer-events-none absolute right-0 z-[4] size-[72px]"
@@ -828,46 +829,60 @@ export function AppointmentsPage() {
                                 )}px`,
                               }}
                             >
-                              {expandedHourKey === actionKey ? (
-                                <Button
-                                  type="button"
-                                  data-testid="start-current-hour-action"
-                                  disabled={
-                                    eligibleCount === 0 ||
-                                    startCurrentHourState.isLoading
-                                  }
-                                  onClick={(event) => {
-                                    event.stopPropagation()
-                                    void startAllInCurrentHour()
-                                  }}
-                                  className="pointer-events-auto absolute right-1/2 bottom-[calc(100%+0.5rem)] h-10 translate-x-1/2 whitespace-nowrap rounded-full bg-[#078f58] px-4 text-sm font-bold text-white shadow-[0_8px_18px_rgb(4_92_57_/_28%)] hover:bg-[#057949] focus-visible:ring-[#078f58]"
-                                  aria-label={`Iniciar todos os agendamentos de ${currentHour.hour}:00 nesta unidade`}
-                                >
-                                  {startCurrentHourState.isLoading
-                                    ? 'Iniciando...'
-                                    : 'Iniciar todos'}
-                                </Button>
-                              ) : null}
-                              <Button
-                                type="button"
-                                data-testid="start-current-hour-toggle"
-                                data-button-color="#6F3CFF"
-                                ref={actionToggleRef}
-                                aria-label={`Ações da hora ${String(currentHour.hour).padStart(2, '0')}:00`}
-                                aria-expanded={expandedHourKey === actionKey}
-                                onClick={(event) => {
-                                  event.stopPropagation()
-                                  setExpandedHourKey((current) =>
-                                    current === actionKey ? null : actionKey,
-                                  )
-                                }}
-                                className="pointer-events-auto absolute right-0 bottom-0 size-12 rounded-full bg-transparent p-0 text-[#6F3CFF] shadow-none hover:bg-[#6F3CFF]/10 focus-visible:ring-[#6F3CFF]"
+                              <Popover
+                                open={expandedHourKey === actionKey}
+                                onOpenChange={(open) =>
+                                  setExpandedHourKey(open ? actionKey : null)
+                                }
                               >
-                                <Plus
-                                  aria-hidden="true"
-                                  className="size-8 stroke-[1.5]"
-                                />
-                              </Button>
+                                <PopoverTrigger asChild>
+                                  <Button
+                                    type="button"
+                                    data-testid="start-current-hour-toggle"
+                                    data-button-color="#6F3CFF"
+                                    ref={actionToggleRef}
+                                    aria-label={`Ações da hora ${String(currentHour.hour).padStart(2, '0')}:00`}
+                                    aria-expanded={expandedHourKey === actionKey}
+                                    onClick={(event) => {
+                                      event.stopPropagation()
+                                    }}
+                                    className="pointer-events-auto absolute right-0 bottom-0 size-12 rounded-full bg-transparent p-0 text-[#6F3CFF] shadow-none hover:bg-[#6F3CFF]/10 focus-visible:ring-[#6F3CFF]"
+                                  >
+                                    <Plus
+                                      aria-hidden="true"
+                                      className="size-8 stroke-[1.5]"
+                                    />
+                                  </Button>
+                                </PopoverTrigger>
+                                <PopoverContent
+                                  side="top"
+                                  align="end"
+                                  sideOffset={8}
+                                  collisionPadding={8}
+                                  avoidCollisions
+                                  data-testid="start-current-hour-surface"
+                                  className="z-[60] w-auto min-w-[10rem] p-2"
+                                >
+                                  <Button
+                                    type="button"
+                                    data-testid="start-current-hour-action"
+                                    disabled={
+                                      eligibleCount === 0 ||
+                                      startCurrentHourState.isLoading
+                                    }
+                                    onClick={(event) => {
+                                      event.stopPropagation()
+                                      void startAllInCurrentHour()
+                                    }}
+                                    className="h-10 w-full whitespace-nowrap rounded-full bg-[#078f58] px-4 text-sm font-bold text-white shadow-[0_8px_18px_rgb(4_92_57_/_28%)] hover:bg-[#057949] focus-visible:ring-[#078f58]"
+                                    aria-label={`Iniciar todos os agendamentos de ${currentHour.hour}:00 nesta unidade`}
+                                  >
+                                    {startCurrentHourState.isLoading
+                                      ? 'Iniciando...'
+                                      : 'Iniciar todos'}
+                                  </Button>
+                                </PopoverContent>
+                              </Popover>
                               {eligibleCount === 0 ? (
                                 <span className="sr-only">
                                   Nenhum agendamento para iniciar nesta faixa
@@ -995,9 +1010,10 @@ export function AppointmentsPage() {
             {isCompactViewport ? (
               <div
                 data-testid="appointments-legend"
-                data-legend-position="disclosure"
+                data-legend-position="fixed"
                 data-legend-density="compact"
-                className="flex justify-end border-t border-[#dfe9ef] bg-white px-4 py-3"
+                data-legend-reserved-space="true"
+                className="pointer-events-none fixed right-4 bottom-4 z-40 pb-[env(safe-area-inset-bottom)]"
               >
                 <Popover>
                   <PopoverTrigger asChild>
@@ -1007,7 +1023,7 @@ export function AppointmentsPage() {
                       data-testid="appointments-status-toggle"
                       aria-label="Status"
                       aria-controls="appointments-status-list"
-                      className="h-10 rounded-xl border-[#dce8e1] px-4 text-[#20382d] shadow-sm hover:bg-[#edf8f2] hover:text-[#143f32]"
+                      className="pointer-events-auto h-11 rounded-full border-[#dce8e1] bg-white px-4 text-[#20382d] shadow-[0_8px_18px_rgb(32_56_45_/_18%)] hover:bg-[#edf8f2] hover:text-[#143f32]"
                     >
                       Status
                       <ChevronDown aria-hidden="true" className="size-4" />
@@ -1019,6 +1035,8 @@ export function AppointmentsPage() {
                     aria-label="Legenda dos estados da agenda"
                     align="end"
                     side="top"
+                    sideOffset={8}
+                    collisionPadding={8}
                     className="w-[min(22rem,calc(100vw-2rem))] max-h-[min(28rem,calc(100vh-8rem))] overflow-y-auto p-3"
                   >
                     <ul className="grid gap-3">
