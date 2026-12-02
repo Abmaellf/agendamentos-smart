@@ -563,8 +563,8 @@ export function AppointmentsPage() {
                         data-selected={isSelected}
                         className={cn(
                           'relative flex min-h-[5.5rem] items-center justify-between gap-2 border-r border-[#dfe9ef] px-4 py-3 last:border-r-0',
-                          isSelected &&
-                            'bg-[#e9f8f2] shadow-[inset_0_3px_0_#069b6d]',
+                          // isSelected && 'bg-[#e9f8f2] shadow-[inset_0_3px_0_#069b6d]',
+                          isSelected && 'bg-[#d6f3e4] shadow-[inset_0_3px_0_#069b6d]',
                         )}
                       >
                         <div className="min-w-0 text-center">
@@ -746,7 +746,8 @@ export function AppointmentsPage() {
                           data-selected={isSelected}
                           className={cn(
                             'relative min-w-0 border-r border-[#dfe9ef] last:border-r-0',
-                            isSelected && 'bg-[#f4fcf8]/70',
+                            // isSelected && 'bg-[#f4fcf8]/70',
+                            isSelected && 'bg-[#d6f3e4]/70',
                           )}
                         >
                           {hourLabels.map((hour) =>

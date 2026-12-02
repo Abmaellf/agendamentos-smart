@@ -108,11 +108,13 @@
   --brand-muted: #edf8f2;
   --agenda-surface: #29292e;
   --agenda-surface-strong: #242528;
-  --appointment-yellow: #ffcf2e;
+  /* --appointment-yellow: #ffcf2e; */
+  --appointment-yellow: #faa014;
   --appointment-green: #069b6d;
   --appointment-blue: #2563eb;
   --appointment-graphite: #2f3032;
-  --appointment-red: #f51f3d;
+  --appointment-red: #fe4d07;
+  /* --appointment-red: #f51f3d; */
   --appointment-scheduled: var(--appointment-green);
   --appointment-scheduled-strong: var(--appointment-green);
   --appointment-missed: var(--appointment-red);

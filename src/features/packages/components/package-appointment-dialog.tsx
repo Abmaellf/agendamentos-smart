@@ -374,7 +374,7 @@ export function PackageAppointmentDialog({
             className,
           )}
         >
-          Agendamento de Pacotes
+          Agendamentos
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[90vh] gap-0 overflow-y-auto p-0 sm:max-w-3xl">

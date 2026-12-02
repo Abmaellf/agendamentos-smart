@@ -11,7 +11,6 @@ import {
 import { useEffect, useRef, useState } from 'react'
 
 import { useGetAppointmentSessionQuery } from '@/features/appointments/api/appointments'
-import { CreateAppointmentDialog } from '@/features/appointments/components/create-appointment-dialog'
 import { useAppShellDate } from '@/_layout/app-shell-context'
 import { PackageAppointmentDialog } from '@/features/packages/components/package-appointment-dialog'
 
@@ -224,14 +223,14 @@ export function AppTopbar({
                 : 'max-[720px]:order-2 max-[720px]:w-full max-[720px]:justify-start',
             )}
           >
-            {!isMobileAppointments ? (
+            {/* {!isMobileAppointments ? (
               <CreateAppointmentDialog
                 session={session}
                 defaultDate={dateValue}
                 triggerLabel="Agendar"
                 triggerAriaLabel="Novo agendamento"
               />
-            ) : null}
+            ) : null} */}
             <PackageAppointmentDialog
               session={session}
               defaultDate={dateValue}
