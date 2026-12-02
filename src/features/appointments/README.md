@@ -73,8 +73,13 @@ notificações, perfil e menu lateral continuam acessíveis. Essa diferença é
 somente de apresentação e não altera a autorização ou os contratos da API.
 O calendário mobile mantém uma única coluna com a régua de horários afixada na
 lateral da matriz durante a rolagem e remove o bloco decorativo grande do
-calendário do cabeçalho. A legenda fica recolhida no botão `Status`; ao abrir,
-apresenta amarelo (`AGENDADO`/`REAGENDADO`), azul (`ATENDENDO`), verde
+calendário do cabeçalho. A régua mobile usa 60 px para preservar uma faixa
+fixa legível para os horários de `07:00` a `20:00`, enquanto a coluna de
+agendamentos mantém sua própria rolagem horizontal. A legenda fica recolhida
+no botão `Status`, que permanece fixo no canto inferior direito da área visível
+da agenda, com formato totalmente arredondado e espaço inferior reservado na
+matriz para não cobrir cartões ou a régua. Ao abrir, apresenta amarelo
+(`AGENDADO`/`REAGENDADO`), azul (`ATENDENDO`), verde
 (`FINALIZADO`), grafite (`CANCELADO`) e vermelho (`FALTA`) com rótulo e
 descrição, sem filtrar ou alterar agendamentos. A legenda desktop continua
 expandida e fixa conforme sua composição vigente.
@@ -108,6 +113,14 @@ fecha a opção e atualiza a consulta da semana; falhas de domínio ou rede são
 mostradas sem atualização otimista e sem chamadas individuais. `Escape` fecha
 a opção e devolve o foco ao botão `+`; a troca da semana, da unidade ou da
 faixa corrente também fecha uma opção aberta.
+
+O botão `+` abre a ação `Iniciar todos` em uma superfície do `Popover` renderizada
+em portal, fora do contêiner que possui `overflow` da matriz. Assim, o rótulo
+completo permanece visível na primeira e na última faixa horária, nas bordas
+laterais e quando há cartões simultâneos. Abrir a superfície não envia
+requisição; somente a confirmação dispara a chamada coletiva única descrita
+acima. A superfície fecha com `Escape`, clique fora ou após a confirmação, e o
+foco retorna ao botão `+` quando o fechamento ocorre pelo teclado.
 
 Ao selecionar um cartão da agenda, `AppointmentsPage` abre o modal de detalhes
 do paciente. O modal apresenta os dados disponíveis no contrato de

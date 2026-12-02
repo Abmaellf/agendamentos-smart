@@ -136,7 +136,12 @@ export function AppTopbar({
         </div>
       ) : null}
 
-      <div className="flex min-w-0 items-center gap-2 max-[720px]:order-3 max-[720px]:w-full max-[720px]:justify-center">
+      <div
+        data-testid={
+          isMobileAppointments ? 'appointments-date-navigation' : undefined
+        }
+        className="flex min-w-0 items-center gap-2 max-[720px]:order-3 max-[720px]:w-full max-[720px]:justify-center"
+      >
         {!isMobileAppointments ? (
           <Button
             type="button"
@@ -199,9 +204,26 @@ export function AppTopbar({
         </nav>
       </div>
 
-      <div className="ml-auto flex items-center gap-2 max-[720px]:order-2">
+      <div
+        data-testid={
+          isMobileAppointments ? 'appointments-mobile-actions' : undefined
+        }
+        className={cn(
+          'ml-auto flex min-w-0 items-center gap-2',
+          isMobileAppointments
+            ? 'max-[720px]:order-2 max-[720px]:flex-1 max-[720px]:justify-end'
+            : 'max-[720px]:order-2',
+        )}
+      >
         {session ? (
-          <div className="flex min-w-0 flex-wrap items-center gap-2 max-[720px]:order-2 max-[720px]:w-full max-[720px]:justify-start">
+          <div
+            className={cn(
+              'flex min-w-0 flex-wrap items-center gap-2',
+              isMobileAppointments
+                ? 'max-[720px]:contents'
+                : 'max-[720px]:order-2 max-[720px]:w-full max-[720px]:justify-start',
+            )}
+          >
             {!isMobileAppointments ? (
               <CreateAppointmentDialog
                 session={session}
@@ -213,7 +235,11 @@ export function AppTopbar({
             <PackageAppointmentDialog
               session={session}
               defaultDate={dateValue}
-              className="max-[720px]:min-w-0 max-[720px]:flex-1 max-[720px]:px-3 max-[720px]:text-xs"
+              className={cn(
+                'max-[720px]:min-w-0 max-[720px]:flex-1 max-[720px]:px-3 max-[720px]:text-xs',
+                isMobileAppointments &&
+                  'max-[720px]:order-3 max-[720px]:max-w-[13rem]',
+              )}
             />
           </div>
         ) : null}
@@ -223,7 +249,10 @@ export function AppTopbar({
           variant="outline"
           size="icon"
           aria-label="Notificações"
-          className="relative size-11 rounded-xl border-[#dce8e1] bg-white text-[#20382d] shadow-sm hover:bg-[#edf8f2] hover:text-[#143f32]"
+          className={cn(
+            'relative size-11 rounded-xl border-[#dce8e1] bg-white text-[#20382d] shadow-sm hover:bg-[#edf8f2] hover:text-[#143f32]',
+            isMobileAppointments && 'max-[720px]:order-1',
+          )}
         >
           <Bell aria-hidden="true" className="size-5" />
           {hasNotificationCount ? (
@@ -237,9 +266,13 @@ export function AppTopbar({
         </Button>
 
         <div
+          data-testid={
+            isMobileAppointments ? 'appointments-account-action' : undefined
+          }
           className={cn(
             'rounded-full',
             'focus-within:ring-2 focus-within:ring-[#78c85e]/40',
+            isMobileAppointments && 'max-[720px]:order-2',
           )}
         >
           <AccountMenu />

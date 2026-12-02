@@ -280,6 +280,7 @@ describe('integração da criação com a agenda semanal', () => {
       'weekly-appointments-time-ruler',
     )
     expect(timeRuler).toHaveAttribute('data-ruler-position', 'sticky')
+    expect(timeRuler).toHaveAttribute('data-ruler-width', 'compact')
     expect(timeRuler).toHaveClass('sticky', 'left-0')
     expect(timeRuler).toHaveTextContent('07:00')
     expect(timeRuler).toHaveTextContent('20:00')
@@ -303,9 +304,27 @@ describe('integração da criação com a agenda semanal', () => {
     renderAppointmentsPage()
 
     const dailyGrid = await screen.findByTestId('weekly-appointments')
+    const legend = within(dailyGrid).getByTestId('appointments-legend')
     const toggle = within(dailyGrid).getByTestId('appointments-status-toggle')
     const queryCount = apiScenario.appointmentQueries.length
 
+    expect(legend).toHaveAttribute('data-legend-position', 'fixed')
+    expect(legend).toHaveAttribute('data-legend-reserved-space', 'true')
+    expect(legend).toHaveClass(
+      'pointer-events-none',
+      'fixed',
+      'right-4',
+      'bottom-4',
+      'z-40',
+    )
+    expect(toggle).toHaveClass(
+      'pointer-events-auto',
+      'h-11',
+      'rounded-full',
+    )
+    expect(
+      within(dailyGrid).getByTestId('weekly-appointments-scroll'),
+    ).toHaveClass('pb-24', 'max-[639px]:pb-24', 'sm:pb-24')
     expect(toggle).toHaveAttribute('aria-expanded', 'false')
     expect(screen.queryByTestId('appointments-status-list')).not.toBeInTheDocument()
 

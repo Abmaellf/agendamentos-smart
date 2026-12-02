@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -85,6 +85,27 @@ describe('AppTopbar', () => {
   it('simplifica o topbar da agenda mobile e navega por dia', async () => {
     const user = userEvent.setup()
     renderTopbar({ isCompactViewport: true, isAppointmentsRoute: true })
+
+    const mobileActions = await screen.findByTestId(
+      'appointments-mobile-actions',
+    )
+    expect(mobileActions).toBeVisible()
+    expect(mobileActions).toHaveClass('max-[720px]:flex-1')
+    expect(mobileActions).toHaveClass('max-[720px]:justify-end')
+    expect(
+      within(mobileActions).getByRole('button', { name: /notificações/i }),
+    ).toHaveClass('max-[720px]:order-1')
+    expect(screen.getByTestId('appointments-account-action')).toHaveClass(
+      'max-[720px]:order-2',
+    )
+    expect(
+      await within(mobileActions).findByRole('button', {
+        name: /agendamento de pacotes/i,
+      }),
+    ).toHaveClass('max-[720px]:order-3')
+    expect(screen.getByTestId('appointments-date-navigation')).toHaveClass(
+      'max-[720px]:order-3',
+    )
 
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Hoje' })).not.toBeInTheDocument()
