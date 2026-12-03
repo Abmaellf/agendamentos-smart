@@ -79,3 +79,9 @@ imports/
 Os testes cobrem resumo total/parcial, erro de contrato, multipart, perfis
 `ADMIN`/`BASIC`, validação local, rota real e navegação lateral.
 
+
+## Importação da listagem de pacientes CSV
+
+A rota `/imports/patients` recebe a listagem ZENFISIO em CSV UTF-8 com BOM opcional e `;`, até 10 MB. O arquivo precisa conter `Código`, `Nome` e `Data de cadastro`. Somente `ADMIN` vê o formulário; a API valida a autorização novamente.
+
+O envio usa `POST /api/imports/patients` com `file` e `unitId` em multipart. O código externo identifica o paciente dentro da clínica e evita duplicatas em reenvios. Nomes repetidos com códigos diferentes criam pacientes distintos. Colunas adicionais são ignoradas. O resumo informa criados, reutilizados e erros por linha, sem dados pessoais.

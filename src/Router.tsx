@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router-dom'
 import { AppointmentsPage } from '@/features/appointments/pages/appointments-page'
+import { PatientCsvImportPage } from '@/features/imports/pages/patient-csv-import-page'
 import { PatientAppointmentImportPage } from '@/features/imports/pages/patient-appointment-import-page'
 import { PackagesPage } from '@/features/packages/pages/packages-page'
 import { ServicesPage } from '@/features/services/pages/services-page'
@@ -33,6 +34,7 @@ export function Router() {
             element={<PatientAppointmentImportPage />}
           />
           <Route path="/paciente" element={<Patient />} />
+          <Route path="/imports/patients" element={<PatientCsvImportPage />} />
           <Route path="/doctor" element={<Doctor />} />
           <Route path="/configuration" element={<Configuration />} />
           <Route path="/services/offerings" element={<ServicesPage />} />

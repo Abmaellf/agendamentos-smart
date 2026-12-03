@@ -77,3 +77,7 @@ Os testes de integração cobrem colunas, filtros de nome/unidade/situação,
 paginação, vazio, erro recuperável, detalhe, foco, edição, situação e
 restrição de mutações para BASIC. Os testes de API cobrem a normalização do
 envelope e os contratos remotos de cadastro e manutenção.
+
+## Importação CSV
+
+Administradores têm acesso a `Importar CSV` na página de pacientes. A rota `/imports/patients` envia o arquivo para a API, mostra o resumo por linha e invalida o catálogo de pacientes após sucesso. O CSV de origem não é processado no navegador.

@@ -15,6 +15,7 @@ Este diretório concentra os documentos transversais do sistema. Os detalhes loc
 - [Implementação de Serviços oferecidos](IMPLEMENTACAO-GERENCIAR-SERVICOS-OFERECIDOS.md): passo a passo completo da change `gerenciar-servicos-oferecidos` no frontend e backend, com contratos, códigos, comparativos antes/agora, integridade, cache e verificações.
 - [Implementação da agenda mobile](IMPLEMENTACAO-CHANGE-REFATORAR-AGENDA-MOBILE.md): passo a passo completo da change `refatorar-agenda-mobile`, com comparativos antes/agora, códigos, arquitetura responsiva, testes, validações e pendências visuais.
 - [Implementação reestruturada da agenda mobile — versão 3](IMPLEMENTACAO-CHANGE-REFATORAR-AGENDA-MOBILE-REESTRUTURADO-VERSAO-3.md): versão ampliada e atualizada do guia da change `refatorar-agenda-mobile`, preservando o registro-base e detalhando os refinamentos aplicados de topo, régua, `Iniciar todos` e `Status`, com código anterior, código atual, testes, validações e bloqueio visual documentado.
+- [Implementação da importação CSV de pacientes no frontend](IMPLEMENTACAO-IMPORTAR-LISTAGEM-PACIENTES-CSV-FRONTEND.md): passo a passo da change `importar-listagem-pacientes-csv`, com arquivos novos completos, comparativos antes/agora, caminhos, linhas, contrato HTTP, testes e limites observados.
 
 ## Regra de interpretação
 
