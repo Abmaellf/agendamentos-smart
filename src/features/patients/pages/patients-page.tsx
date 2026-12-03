@@ -1,6 +1,7 @@
 import { AlertCircle, UsersRound } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { Link } from 'react-router-dom'
 
 import type { PatientFilters, PatientListItem, UpdatePatientInput } from '@/@types/patient'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -169,7 +170,7 @@ export function Patient() {
         title="Pacientes"
         description="Gerencie o cadastro, as unidades e a situação dos seus pacientes."
         icon={<UsersRound className="size-7" aria-hidden="true" />}
-        actions={<PatientFormModal />}
+        actions={<div className="flex items-center gap-2"><Button asChild variant="outline"><Link to="/imports/patients">Importar CSV</Link></Button><PatientFormModal /></div>}
       />
 
       <PatientTableFilter
