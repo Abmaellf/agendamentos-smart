@@ -15,6 +15,7 @@ export const baseApi = createApi({
     'ProfessionalCatalog',
     'ServiceOffering',
     'ServicePackage',
+    'UserAccount',
   ],
   endpoints: () => ({}),
 })

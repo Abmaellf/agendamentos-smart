@@ -16,12 +16,18 @@ Oferecer uma única navegação responsiva para as rotas internas da aplicação
 - Serviços apresenta o submenu navegável Serviços oferecidos, que leva a
   `/services/offerings`, e Pacotes, que leva a `/services/packages`; Relatórios
   e Financeiro continuam comunicando `Em breve` sem rota;
+- a entrada `Usuários` aparece somente após confirmação de perfil `ADMIN` e
+  leva a `/users`; a entrada `Configuração global da clínica` aparece somente
+  para perfil `SUPER_ADMIN_GLOBAL` e leva a `/platform/clinic-settings`;
+- `/configuration` permanece como destino operacional separado da prévia global;
 - o card de rodapé é apenas informativo, sem link ou ação de domínio.
 
 ## Limites
 
-As entradas disponíveis refletem as rotas entregues. Serviços oferecidos é uma
-gestão administrativa exclusiva de `ADMIN`; a API continua sendo a autoridade
-para autorização e integridade. Pacotes é gestão administrativa e não inicia
+As entradas disponíveis refletem as rotas entregues. Serviços oferecidos e
+Usuários são gestões administrativas exclusivas de `ADMIN`; a API continua
+sendo a autoridade para autorização, cota e integridade. A prévia global possui
+campos mockados sem persistência e não está disponível a identidades reais nesta
+etapa. Pacotes é gestão administrativa e não inicia
 contratação ou agendamento automático, que pertencem à SPEC 02. A marca é
 textual/CSS nesta change; nenhum asset novo é usado.

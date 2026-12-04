@@ -35,7 +35,8 @@ permanece em `src/lib`; contratos de domínio compartilhados permanecem em
 | `services`      | Implementado no frontend    | `src/features/services`      | CRUD administrativo de Serviços oferecidos; API externa e integridade referencial permanecem dependências |
 | `reports`       | Planejado                    | `src/features/reports`       | Não criar fluxo nesta change                                                                              |
 | `financial`     | Planejado                    | `src/features/financial`     | Não criar fluxo nesta change                                                                              |
-| `users`         | Planejado                    | `src/features/users`         | Não criar fluxo nesta change                                                                              |
+| `users`         | Implementação em andamento    | `src/features/users`         | CRUD de contas USER da clínica, com autorização e cota decididas pela API                                 |
+| `platform`      | Prévia mockada                | `src/features/platform`      | Campos ilustrativos de clínica e limite, sem persistência e com rota reservada a SUPER_ADMIN_GLOBAL       |
 
 Os nomes das features usam plural em inglês, alinhados a `appointments` e ao
 alias de domínio. Rotas e textos de interface podem preservar o contrato atual,

@@ -29,12 +29,14 @@ Existem, no escopo da clínica, os perfis `ADMIN` e `BASIC`. O usuário master d
 | Remarcar agendamento                                |           Sim |    Sim |
 | Cancelar agendamento, informando motivo             |           Sim |    Não |
 | Excluir agendamento                                 |           Não |    Não |
-| Criar usuário básico                                |           Sim |    Sim |
-| Criar ou promover administrador                     |           Sim |    Não |
+| Criar e manter usuário básico da própria clínica    |           Sim |    Não |
+| Criar ou promover administrador                     |           Não |    Não |
 | Sobrescrever duração ou preço padrão no agendamento |           Sim |    Não |
 | Administrar configurações restritas da clínica      |           Sim |    Não |
 
 Permissões exibidas na interface devem ser novamente validadas pela API real. Ocultar ou desabilitar um botão não constitui controle de autorização.
+
+Decisão posterior para a change `gerenciar-usuarios-basicos-por-clinica`: a clínica pode ter, por padrão, até dois usuários `USER` ativos, sem contar o `ADMIN`; somente o `ADMIN` gerencia essas contas. Cada `USER` pertence a uma clínica e uma unidade. A API aplica a cota, inclusive na reativação. A futura identidade `SUPER_ADMIN_GLOBAL` poderá definir limites por clínica, mas nesta entrega sua página contém apenas campos mockados, sem gravação ou conta global real.
 
 O administrador define a senha inicial dos usuários criados. Essa senha é temporária e deve ser trocada obrigatoriamente no primeiro acesso. O MVP não terá recuperação de senha por e-mail; somente o administrador poderá redefini-la.
 

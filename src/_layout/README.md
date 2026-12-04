@@ -37,5 +37,8 @@ Fornecer estruturas visuais compartilhadas para rotas de autenticação e para a
 
 - `AppLayout` não valida autenticação; todas as rotas filhas são acessíveis diretamente.
 - O estado da sidebar e a abertura do painel lateral compacto são locais do layout; o topbar fornece o hamburger, bloqueia a rolagem temporariamente, responde a Escape e restaura o foco ao acionador.
+- Em `/platform/*`, o topbar não consulta a sessão operacional da agenda nem
+  apresenta busca/data/agendamento da clínica. A página global mockada usa a
+  casca, mas sua rota e menu são guardados pelo perfil `SUPER_ADMIN_GLOBAL`.
 - A data exibida pelo topbar é estado local da casca, não é persistida e é consumida pela agenda quando a rota `/appointments` está ativa.
 - O provider de tema Tailwind aparece somente em comentário e não é montado aqui.

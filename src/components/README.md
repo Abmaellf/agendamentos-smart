@@ -10,6 +10,7 @@ Reunir elementos visuais reutilizados por layouts e páginas, além de component
 | --------------------- | ------------------------------------ | --------------------------- |
 | `AppSidebar`          | Navegação lateral responsiva         | Ativo                       |
 | `AppTopbar`           | Ações globais da casca interna      | Ativo                       |
+| `role-protected-route.tsx` | Guarda visual das novas rotas administrativas após `/auth/me` | Ativo |
 | `account-menu.tsx`    | Perfil da clínica/usuário            | Ativo                       |
 | `form-field.tsx`      | Rótulo, controle e erro acessíveis   | Ativo                       |
 | `searchable-select.tsx` | Combobox local para catálogos       | Ativo                       |
@@ -33,6 +34,8 @@ Reunir elementos visuais reutilizados por layouts e páginas, além de component
 
 - `AppLayout` entra por `AppTopbar` e `AppSidebar`, com a mesma definição tipada de entradas em ambos os breakpoints;
 - `AppTopbar` concentra o hamburger, busca local, navegação temporal, ação de agendamento, notificações apresentacionais e menu de perfil;
+- em rotas `/platform/*`, o topbar omite controles operacionais da agenda e
+  não consulta a sessão tipada `ADMIN`/`BASIC`;
 - `account-menu.tsx` encerra a sessão por `POST /auth/logout`, limpa o cache autenticado e redireciona para `/sign-in` mesmo quando a API já não está disponível;
 - `AppointmentsPage` usa apenas componentes de `features/appointments`;
 - `Patient` é composto por `features/patients`; componentes específicos não
@@ -76,6 +79,9 @@ Reunir elementos visuais reutilizados por layouts e páginas, além de component
 - `FormField` recebe o controle e o erro por propriedades; validação e estado
   continuam nos componentes das features consumidoras.
 - A interface pode ocultar ou desabilitar ações por papel, mas o adaptador/API deve repetir a autorização.
+- `RoleProtectedRoute` impede montar as páginas `/users` e
+  `/platform/clinic-settings` antes de confirmar o papel em `/auth/me`; esta
+  guarda não substitui a autorização da API.
 - Componentes de agenda devem usar IDs, estados e DTOs canônicos e representar um agendamento por paciente, inclusive em turmas.
 - Formulários precisam exibir validações de conflito, capacidade e permissão sem oferecer exceção administrativa.
 - Fluxos de criação de paciente ou agendamento devem possuir uma única implementação e atualizar o cache correspondente.

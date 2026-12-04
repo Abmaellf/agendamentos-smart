@@ -22,6 +22,7 @@ type AvailableNavigationItem = {
   icon: LucideIcon
   to: string
   availability: 'available'
+  roles?: Array<'ADMIN' | 'SUPER_ADMIN_GLOBAL'>
 }
 
 type UnavailableNavigationItem = {
@@ -71,10 +72,24 @@ export const sidebarNavigationItems: SidebarNavigationItem[] = [
     availability: 'available',
   },
   {
+    label: 'Usuários',
+    icon: UsersRound,
+    to: '/users',
+    availability: 'available',
+    roles: ['ADMIN'],
+  },
+  {
     label: 'Configurações',
     icon: Settings,
     to: '/configuration',
     availability: 'available',
+  },
+  {
+    label: 'Configuração global da clínica',
+    icon: Settings,
+    to: '/platform/clinic-settings',
+    availability: 'available',
+    roles: ['SUPER_ADMIN_GLOBAL'],
   },
   {
     label: 'Serviços',
@@ -156,6 +171,8 @@ function NavigationItems({
   onNavigate?: () => void
 }) {
   const [unavailableMessage, setUnavailableMessage] = useState('')
+  const { data: profile, isSuccess, isFetching } = useGetProfileQuery()
+  const confirmedRole = isSuccess && !isFetching ? profile?.role : undefined
 
   return (
     <nav
@@ -163,6 +180,13 @@ function NavigationItems({
       className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-5"
     >
       {sidebarNavigationItems.map((item) => {
+        if (
+          'roles' in item &&
+          item.roles &&
+          !item.roles.some((role) => role === confirmedRole)
+        ) {
+          return null
+        }
         const Icon = item.icon
 
         if ('children' in item) {

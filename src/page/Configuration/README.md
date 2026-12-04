@@ -16,6 +16,11 @@ Não possui imports. Relaciona-se somente a `Router.tsx` e `AppLayout`.
 
 Rota `/configuration` → componente vazio.
 
+A rota `/platform/clinic-settings` pertence à prévia global separada em
+`src/features/platform/`. Ela é reservada ao futuro perfil
+`SUPER_ADMIN_GLOBAL`; seus campos de clínica e limite são ilustrativos e
+nenhuma alteração é salva.
+
 ## Arquivos críticos
 
 - `index.tsx`: placeholder;
