@@ -11,13 +11,15 @@ Concentrar a SPA React: bootstrap, providers, rotas, páginas, integração HTTP
 - declarar rotas públicas e internas;
 - montar a casca interna com topbar compartilhado, menu lateral responsivo, modo desktop recolhível para ícones e destinos explicitamente indisponíveis;
 - oferecer telas de autenticação, agenda, pacientes, importação administrativa
-  de pacientes/agendamentos, Serviços oferecidos, pacotes e placeholders de
+  de pacientes/agendamentos, Serviços oferecidos, pacotes, gestão administrativa
+  de usuários básicos, prévia global mockada e placeholders de
   profissional/configuração;
 - integrar com a API definida por `VITE_API_URL`.
 
 O código de domínio fica em `src/features/`; atualmente `appointments`,
 `session`, `patients`, `imports`, `packages` e `services` possuem fronteiras
 próprias.
+`users` e `platform` também possuem fronteiras próprias.
 `src/page/`, `src/api/` e `src/context/` conservam somente módulos legados ainda
 não migrados.
 
@@ -34,6 +36,10 @@ não migrados.
 - `Router.tsx`: entrada de navegação para todas as páginas e para a casca interna com `AppTopbar`/`AppSidebar`;
 - `/imports/patients-appointments`: upload administrativo de XLSX processado
   pela API, com defaults e resumo por linha;
+- `/users`: gestão de contas `USER` para o `ADMIN` da clínica, com autorização
+  e cota efetiva decididas pela API;
+- `/platform/clinic-settings`: prévia restrita ao perfil mockado
+  `SUPER_ADMIN_GLOBAL`; não grava as configurações ilustrativas;
 - `env.ts`: validação antecipada da URL da API;
 - `globals.css`: estilos Tailwind efetivamente carregados.
 

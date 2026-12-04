@@ -17,6 +17,13 @@ Este documento é um mapa de planejamento. Ele não substitui uma `spec.md`, nã
 autoriza implementação e não deve ser interpretado como confirmação de que os
 fluxos descritos já estão funcionando em produção.
 
+Atualização de escopo posterior: a change
+`gerenciar-usuarios-basicos-por-clinica` define limite operacional padrão de
+**dois `USER` ativos por clínica**, sem contar `ADMIN`, independentemente de um
+plano comercial. A referência a um usuário abaixo registra a solicitação que
+originou este mapa e não rege essa change. A configuração global continua
+mockada até existir identidade própria do SUPER ADMIN GLOBAL.
+
 ---
 
 ## 1. Objetivo e contexto
@@ -54,7 +61,7 @@ etapa. Ela introduz, entre outros pontos:
 - confirmação de e-mail;
 - criação de clínica e usuário;
 - acesso básico;
-- limite inicial de um usuário e vinte pacientes;
+- limite inicial então proposto de um usuário e vinte pacientes;
 - agendamentos no plano básico;
 - checkout para acesso completo;
 - ativação posterior ao pagamento.
@@ -174,9 +181,10 @@ uma camada de elegibilidade comercial, sem duplicar suas regras clínicas:
   pagamento;
 - o repositório atual não prova que o backend em produção possui todos os
   contratos descritos nos documentos;
-- os valores do documento externo, como dois usuários e cem pacientes no plano
-  básico, divergem da solicitação atual de um usuário e vinte pacientes;
-- essa divergência precisa ser decidida antes da criação da spec de planos.
+- o número de usuários do documento externo não é mais a fonte para a cota
+  operacional: a change posterior fixa dois `USER` ativos por clínica;
+- o limite de pacientes e a futura vinculação de cotas a planos ainda precisam
+  de decisão antes da spec de planos.
 
 ---
 
@@ -503,7 +511,7 @@ o mesmo limite de comportamento.
 
 ### 10.1. Plano básico
 
-A solicitação atual indica:
+A solicitação que originou este mapa indicava:
 
 ```text
 Plano: BASIC_FREE
@@ -512,9 +520,14 @@ Pacientes: 20
 Agendamentos: permitidos
 ```
 
+Para a gestão de contas implementada pela change posterior, a regra específica
+é dois `USER` ativos por clínica, sem contar o `ADMIN`. Ela não define ainda o
+entitlement `MAX_USERS` do plano `BASIC_FREE`.
+
 Ainda é necessário definir:
 
-- se o usuário proprietário conta na cota;
+- como a futura cota comercial de plano se relacionará ao limite operacional
+  de `USER` ativos;
 - se pacientes inativos contam;
 - se o limite é por tenant ou por unidade;
 - se o limite considera somente pacientes ativos;
@@ -827,7 +840,7 @@ delas. A coluna “impacto” indica quais capabilities mudam.
 
 | Pergunta | Impacto | Sugestão inicial |
 | --- | --- | --- |
-| O plano básico terá exatamente 1 usuário? | `plan-catalog`, `usage-limit`, `tenant-admin-user-management` | Considerar o proprietário dentro da cota |
+| Como a cota comercial do plano se relacionará ao limite operacional de 2 `USER` ativos por clínica? | `plan-catalog`, `usage-limit`, `tenant-admin-user-management` | Definir entitlement próprio sem contar `ADMIN` na cota operacional |
 | O limite de 20 pacientes conta inativos? | `usage-limit`, `downgrade` | Contar pacientes ativos; preservar inativos sem apagar |
 | Agendamentos serão ilimitados no plano básico? | `plan-catalog`, `usage-limit`, `weekly-appointments` | Permitir agenda, mas confirmar se existe limite temporal ou quantitativo |
 | O plano básico será gratuito permanente ou trial? | `tenant-lifecycle`, `subscription` | Usar `BASIC_FREE` permanente se o objetivo for aquisição sem cartão |
@@ -838,7 +851,7 @@ delas. A coluna “impacto” indica quais capabilities mudam.
 | O tenant nasce antes ou depois da confirmação do e-mail? | `registration`, `provisioning` | Criar estado pendente sem acesso operacional |
 | A senha será criada no cadastro ou depois da confirmação? | `credential-lifecycle`, `email-verification` | Definir senha após confirmação com token de curta duração |
 | O e-mail pode pertencer a várias clínicas? | `identity`, `membership`, `tenant-routing` | Começar com uma clínica por identidade e preparar membership futura |
-| O `ADMIN` poderá criar usuários antes do upgrade? | `tenant-admin`, `usage-limit` | Plano básico com somente o proprietário; convites após upgrade |
+| O plano básico terá cota diferente da cota operacional antes do upgrade? | `tenant-admin`, `usage-limit` | O `ADMIN` já pode criar `USER` até o limite operacional; decidir depois a regra comercial |
 | O que acontece após cancelamento? | `subscription-lifecycle`, `downgrade` | Preservar dados e bloquear novas operações após carência |
 | O cliente poderá voltar ao plano básico com mais de 20 pacientes? | `downgrade`, `data-retention` | Preservar dados, impedir novos cadastros e informar a causa |
 | Haverá acesso de suporte aos pacientes? | `support-access`, `privacy`, `audit` | Não por padrão; liberar acesso temporário e auditado |

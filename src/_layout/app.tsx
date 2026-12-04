@@ -56,6 +56,7 @@ export function AppLayout() {
             isCompactSidebarOpen={isCompactSidebarOpen}
             isCompactViewport={compactViewport}
             isAppointmentsRoute={location.pathname === '/appointments'}
+            isPlatformRoute={location.pathname.startsWith('/platform/')}
             onToggleSidebar={() =>
               setIsSidebarCollapsed((collapsed) => !collapsed)
             }

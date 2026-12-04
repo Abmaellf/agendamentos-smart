@@ -10,6 +10,7 @@ Encapsular operações HTTP e utilitários de autenticação usados pelo fronten
 - perfil por `GET auth/me`;
 - operações de pacientes foram movidas para `features/patients/api`;
 - função desconectada de cadastro de usuário por `POST /auth/register/:id`;
+- o CRUD administrativo atual de `USER` fica em `features/users/api`, com contratos `/api/users`; a função legada acima permanece órfã e não é usada pela nova tela;
 - renovação e encerramento da sessão por cookies `HttpOnly` em `session.ts`;
 - redirecionamento inicial validado pela API em `firstScreen/`, embora esse componente não seja uma API.
 
@@ -32,6 +33,7 @@ Encapsular operações HTTP e utilitários de autenticação usados pelo fronten
 
 - `sign-in.ts`, `get-profile.ts`: contratos atualmente executados nesta camada;
 - `features/patients/api/patients.ts`: listagem paginada e cadastro de pacientes via RTK Query;
+- `features/users/api/users.ts`: gestão administrativa de contas `USER`, com cota e autorização definitivas na API;
 - `session.ts`: encerramento explícito da sessão sem receber tokens no JavaScript;
 - `register-user.ts`: intenção de cadastro ainda não ligada à tela;
 - `firstScreen/first-screen.tsx`: decisão de navegação inicial.

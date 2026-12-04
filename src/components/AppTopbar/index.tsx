@@ -24,6 +24,7 @@ export interface AppTopbarProps {
   isCompactSidebarOpen: boolean
   isCompactViewport: boolean
   isAppointmentsRoute?: boolean
+  isPlatformRoute?: boolean
   onToggleSidebar: () => void
   onOpenCompactSidebar: () => void
   notificationCount?: number
@@ -48,6 +49,7 @@ export function AppTopbar({
   isCompactSidebarOpen,
   isCompactViewport,
   isAppointmentsRoute = false,
+  isPlatformRoute = false,
   onToggleSidebar,
   onOpenCompactSidebar,
   notificationCount,
@@ -57,7 +59,9 @@ export function AppTopbar({
   const [searchTerm, setSearchTerm] = useState('')
   const { selectedDate, setSelectedDate, goToToday, moveByDay, moveByWeek } =
     useAppShellDate()
-  const { data: session } = useGetAppointmentSessionQuery()
+  const { data: session } = useGetAppointmentSessionQuery(undefined, {
+    skip: isPlatformRoute,
+  })
   const isMobileAppointments = isCompactViewport && isAppointmentsRoute
 
   useEffect(() => {
@@ -113,7 +117,7 @@ export function AppTopbar({
         <Menu aria-hidden="true" className="size-6" />
       </Button>
 
-      {!isMobileAppointments ? (
+      {!isMobileAppointments && !isPlatformRoute ? (
         <div className="relative min-w-48 flex-1 basis-full md:basis-auto">
           <Search
             aria-hidden="true"
@@ -135,7 +139,7 @@ export function AppTopbar({
         </div>
       ) : null}
 
-      <div
+      {!isPlatformRoute ? <div
         data-testid={
           isMobileAppointments ? 'appointments-date-navigation' : undefined
         }
@@ -201,7 +205,7 @@ export function AppTopbar({
             <ChevronRight aria-hidden="true" />
           </Button>
         </nav>
-      </div>
+      </div> : null}
 
       <div
         data-testid={
