@@ -12,6 +12,7 @@ function renderFirstScreen() {
       <Routes>
         <Route path="/" element={<FirstScreen />} />
         <Route path="/appointments" element={<p>Agenda autenticada</p>} />
+        <Route path="/platform/clinic-settings" element={<p>Configuração global</p>} />
         <Route path="/sign-in" element={<p>Tela de login</p>} />
       </Routes>
     </MemoryRouter>,
@@ -38,5 +39,17 @@ describe('FirstScreen', () => {
     renderFirstScreen()
 
     expect(await screen.findByText('Tela de login')).toBeVisible()
+  })
+
+  it('encaminha a sessão global para a plataforma', async () => {
+    server.use(
+      http.get('http://localhost:8080/auth/me', () =>
+        HttpResponse.json({ id: 'global-1', login: 'global', role: 'SUPER_ADMIN_GLOBAL' }),
+      ),
+    )
+
+    renderFirstScreen()
+
+    expect(await screen.findByText('Configuração global')).toBeVisible()
   })
 })

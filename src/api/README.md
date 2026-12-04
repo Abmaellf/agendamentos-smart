@@ -7,6 +7,7 @@ Encapsular operações HTTP e utilitários de autenticação usados pelo fronten
 ## Responsabilidades e funcionalidades existentes
 
 - login por `POST /auth/login`;
+- login global por `POST /auth/platform/login` e consulta de clínicas por `/api/platform/clinics`;
 - perfil por `GET auth/me`;
 - operações de pacientes foram movidas para `features/patients/api`;
 - função desconectada de cadastro de usuário por `POST /auth/register/:id`;
@@ -37,6 +38,7 @@ Encapsular operações HTTP e utilitários de autenticação usados pelo fronten
 - `session.ts`: encerramento explícito da sessão sem receber tokens no JavaScript;
 - `register-user.ts`: intenção de cadastro ainda não ligada à tela;
 - `firstScreen/first-screen.tsx`: decisão de navegação inicial.
+- `platform-clinics.ts`: consulta e atualização da cota global por clínica.
 
 ## Regras próprias do módulo
 

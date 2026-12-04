@@ -180,6 +180,9 @@ function NavigationItems({
       className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-5"
     >
       {sidebarNavigationItems.map((item) => {
+        if (confirmedRole === 'SUPER_ADMIN_GLOBAL' && (!('roles' in item) || !item.roles?.includes('SUPER_ADMIN_GLOBAL'))) {
+          return null
+        }
         if (
           'roles' in item &&
           item.roles &&

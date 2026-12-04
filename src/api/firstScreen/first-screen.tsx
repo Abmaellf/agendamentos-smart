@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { requestWithSession } from "@/lib/session-client";
+import type { GetProfileResponse } from "@/@types/profile";
 
 export function FirstScreen() {
   const navigate = useNavigate();
@@ -11,10 +12,11 @@ export function FirstScreen() {
   useEffect(() => {
     let active = true;
 
-    requestWithSession({ url: '/auth/me', method: 'GET' })
-      .then(() => {
+    requestWithSession<GetProfileResponse>({ url: '/auth/me', method: 'GET' })
+      .then((response) => {
         if (active) {
-          navigate('/appointments', { replace: true });
+          const role = response.data?.role
+          navigate(role === 'SUPER_ADMIN_GLOBAL' ? '/platform/clinic-settings' : '/appointments', { replace: true });
         }
       })
       .catch(() => {

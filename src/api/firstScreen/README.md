@@ -6,7 +6,7 @@ Decidir a primeira rota do usuário validando a sessão HttpOnly pela API.
 
 ## Responsabilidades e funcionalidades existentes
 
-`FirstScreen` apresenta um ícone de carregamento, chama `GET /auth/me` pela camada de sessão e navega para `/sign-in` quando a sessão não pode ser renovada ou para `/appointments` quando é válida.
+`FirstScreen` apresenta um ícone de carregamento, chama `GET /auth/me` pela camada de sessão e navega para `/sign-in` quando a sessão não pode ser renovada, para `/appointments` quando a sessão de clínica é válida ou para `/platform/clinic-settings` quando o papel é `SUPER_ADMIN_GLOBAL`.
 
 ## Dependências internas e externas
 

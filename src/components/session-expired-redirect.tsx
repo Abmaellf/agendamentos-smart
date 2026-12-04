@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useDispatch } from 'react-redux'
 import { useNavigate } from 'react-router-dom'
+import { useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import {
@@ -13,15 +14,16 @@ import type { AppDispatch } from '@/lib/store'
 export function SessionExpiredRedirect() {
   const dispatch = useDispatch<AppDispatch>()
   const navigate = useNavigate()
+  const location = useLocation()
 
   useEffect(() => {
     return addSessionExpiredListener(() => {
       dispatch(baseApi.util.resetApiState())
       clearSessionExpirationSignal()
-      navigate('/sign-in', { replace: true })
+      navigate(location.pathname.startsWith('/platform/') ? '/platform/sign-in' : '/sign-in', { replace: true })
       toast.error('Sua sessão expirou. Entre novamente.')
     })
-  }, [dispatch, navigate])
+  }, [dispatch, navigate, location.pathname])
 
   return null
 }
