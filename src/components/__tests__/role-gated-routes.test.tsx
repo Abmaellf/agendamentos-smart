@@ -112,26 +112,47 @@ describe('rotas administrativas por perfil', () => {
     expect(userRequests).toBe(0)
   })
 
-  it('mostra a prévia global somente para SUPER_ADMIN_GLOBAL e não grava os campos', async () => {
+  it('mostra a configuração global somente para SUPER_ADMIN_GLOBAL', async () => {
     withProfile('SUPER_ADMIN_GLOBAL')
+    server.use(
+      http.get(`${apiOrigin}/api/platform/clinics`, () => HttpResponse.json([
+        { id: 'clinic-1', name: 'Clínica teste', activeCount: 1, maxActiveUsers: 2 },
+      ])),
+    )
     const requestSpy = vi.spyOn(api, 'request')
-    const user = userEvent.setup()
 
     renderWithProviders(<Router />, { route: '/platform/clinic-settings' })
 
     expect(await screen.findByRole('heading', { name: 'Configuração global da clínica' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Configuração global da clínica' })).toHaveAttribute('aria-current', 'page')
     expect(screen.queryByRole('link', { name: 'Usuários' })).not.toBeInTheDocument()
-    expect(screen.getByText(/nenhuma alteração é salva nesta etapa/i)).toBeInTheDocument()
-
-    await user.type(screen.getByRole('textbox', { name: 'Clínica (mock)' }), 'Clínica teste')
-    await user.clear(screen.getByRole('spinbutton', { name: 'Limite de usuários USER ativos (mock)' }))
-    await user.type(screen.getByRole('spinbutton', { name: 'Limite de usuários USER ativos (mock)' }), '5')
-
-    expect(screen.getByRole('textbox', { name: 'Clínica (mock)' })).toHaveValue('Clínica teste')
-    expect(screen.getByRole('spinbutton', { name: 'Limite de usuários USER ativos (mock)' })).toHaveValue(5)
-    expect(screen.queryByRole('button', { name: /salvar/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Agenda' })).not.toBeInTheDocument()
+    expect(await screen.findByRole('option', { name: /Clínica teste/ })).toBeInTheDocument()
     expect(requestSpy.mock.calls.filter(([config]) => config.method && config.method.toUpperCase() !== 'GET')).toHaveLength(0)
+  })
+
+  it('salva o limite da clínica selecionada pelo contrato global', async () => {
+    withProfile('SUPER_ADMIN_GLOBAL')
+    let body: unknown
+    server.use(
+      http.get(`${apiOrigin}/api/platform/clinics`, () => HttpResponse.json([
+        { id: 'clinic-1', name: 'Clínica teste', activeCount: 1, maxActiveUsers: 2 },
+      ])),
+      http.patch(`${apiOrigin}/api/platform/clinics/clinic-1/settings`, async ({ request }) => {
+        body = await request.json()
+        return HttpResponse.json({ id: 'clinic-1', name: 'Clínica teste', activeCount: 1, maxActiveUsers: 5 })
+      }),
+    )
+    const user = userEvent.setup()
+
+    renderWithProviders(<Router />, { route: '/platform/clinic-settings' })
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Clínica' }), 'clinic-1')
+    const limit = screen.getByRole('spinbutton', { name: 'Limite de usuários USER ativos' })
+    await user.clear(limit)
+    await user.type(limit, '5')
+    await user.click(screen.getByRole('button', { name: 'Salvar limite' }))
+
+    await waitFor(() => expect(body).toEqual({ maxActiveUsers: 5 }))
   })
 
   it.each(['ADMIN', 'BASIC'] as const)('nega a prévia global para %s', async (role) => {

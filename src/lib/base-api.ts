@@ -16,6 +16,7 @@ export const baseApi = createApi({
     'ServiceOffering',
     'ServicePackage',
     'UserAccount',
+    'PlatformClinic',
   ],
   endpoints: () => ({}),
 })

@@ -4,6 +4,7 @@ import { delay, http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 
 import { SignIn } from '@/page/auth/sign-in'
+import { PlatformSignIn } from '@/page/auth/platform-sign-in'
 import { renderWithProviders } from '@/test/render'
 import { server } from '@/test/server'
 
@@ -62,5 +63,42 @@ describe('login', () => {
     await user.click(screen.getByRole('button', { name: /acessar painel/i }))
 
     expect(screen.getByRole('button', { name: /acessar painel/i })).toBeDisabled()
+  })
+})
+
+describe('login da plataforma', () => {
+  it('envia credenciais ao contrato global e confirma o acesso', async () => {
+    let body: unknown
+    server.use(
+      http.post('http://localhost:8080/auth/platform/login', async ({ request }) => {
+        body = await request.json()
+        return HttpResponse.json({ user: { id: 'global-1', role: 'SUPER_ADMIN_GLOBAL' } })
+      }),
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<PlatformSignIn />, { route: '/platform/sign-in' })
+
+    await user.type(screen.getByRole('textbox', { name: 'Login' }), 'global@platform.test')
+    await user.type(screen.getByLabelText('Senha'), 'secret')
+    await user.click(screen.getByRole('button', { name: /acessar plataforma/i }))
+
+    expect(await screen.findByText(/acesso global conectado/i)).toBeVisible()
+    expect(body).toEqual({ login: 'global@platform.test', password: 'secret' })
+  })
+
+  it('exibe erro para credenciais globais recusadas', async () => {
+    server.use(
+      http.post('http://localhost:8080/auth/platform/login', () =>
+        HttpResponse.json({ message: 'invalid credentials' }, { status: 401 }),
+      ),
+    )
+    const user = userEvent.setup()
+    renderWithProviders(<PlatformSignIn />, { route: '/platform/sign-in' })
+
+    await user.type(screen.getByRole('textbox', { name: 'Login' }), 'invalid@platform.test')
+    await user.type(screen.getByLabelText('Senha'), 'wrong')
+    await user.click(screen.getByRole('button', { name: /acessar plataforma/i }))
+
+    expect(await screen.findByText(/credenciais globais inválidas/i)).toBeVisible()
   })
 })

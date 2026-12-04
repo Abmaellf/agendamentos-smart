@@ -1,15 +1,18 @@
-# Prévia da configuração global de clínicas
+# Configuração global de clínicas
 
 ## Estado
 
-`/platform/clinic-settings` é uma prévia para um futuro
-`SUPER_ADMIN_GLOBAL`. O perfil ainda não é emitido para contas reais pela API.
-A rota e o item do menu só aparecem quando `/auth/me` confirma esse papel.
+`/platform/clinic-settings` é uma área restrita ao perfil
+`SUPER_ADMIN_GLOBAL`. O perfil é confirmado por `/auth/me` antes de consultar
+clínicas.
 
-Os campos “Clínica (mock)” e “Limite de usuários USER ativos (mock)” aceitam
-edição local para demonstrar o fluxo, sem consulta de configuração, botão de
-salvar ou mutation. O valor ilustrativo não é o limite efetivo. A API continua
-responsável pela cota da clínica.
+ A tela consulta `GET /api/platform/clinics`, permite selecionar uma clínica e
+salva `maxActiveUsers` por `PATCH /api/platform/clinics/{id}/settings`. A cota
+conta somente `USER` ativos; a API preserva contas existentes quando o limite
+diminui e controla novas vagas.
+
+O login específico da plataforma fica em `/platform/sign-in` e usa
+`POST /auth/platform/login`. O frontend não armazena tokens.
 
 `/configuration` é outro placeholder, reservado às configurações operacionais
 da clínica.

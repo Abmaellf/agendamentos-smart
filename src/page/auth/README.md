@@ -11,6 +11,8 @@ identidade visual da Equilíbrio Fisioterapia & Pilates.
   cartão responsivo compartilhado entre login e cadastro;
 - `SignIn`: coleta login/senha, chama autenticação, notifica resultado e navega
   para a agenda;
+- `PlatformSignIn`: autentica `SUPER_ADMIN_GLOBAL` em `/platform/sign-in` e navega
+  para a configuração global;
 - `SignUp`: apresenta os campos visuais de clínica, e-mail e CPF/CNPJ sem
   persistir o cadastro nesta etapa.
 
@@ -23,6 +25,7 @@ identidade visual da Equilíbrio Fisioterapia & Pilates.
 ## Pontos de entrada e fluxos de entrada
 
 - `/sign-in` → `POST /auth/login` → cookies HttpOnly → sucesso: `/appointments`; falha: toast;
+- `/platform/sign-in` → `POST /auth/platform/login` → cookies HttpOnly → sucesso: `/platform/clinic-settings`; falha: toast;
 - `/sign-up` → ação “Efetuar login” → `/sign-in`; o botão “Salvar cadastro” é
   visual e não executa mutation nesta etapa.
 

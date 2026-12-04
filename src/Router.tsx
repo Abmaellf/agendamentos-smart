@@ -8,6 +8,7 @@ import { GlobalClinicSettingsPreviewPage } from '@/features/platform/pages/globa
 import { UsersPage } from '@/features/users/pages/users-page'
 
 import { SignIn } from './page/auth/sign-in'
+import { PlatformSignIn } from './page/auth/platform-sign-in'
 import { AuthLayout } from './_layout/auth'
 import { Patient } from '@/features/patients/pages/patients-page'
 import { Doctor } from './page/doctor'
@@ -27,6 +28,7 @@ export function Router() {
 
         <Route element={<AuthLayout />}>
           <Route path="/sign-in" element={<SignIn />} />
+          <Route path="/platform/sign-in" element={<PlatformSignIn />} />
           <Route path="/sign-up" element={<SignUp />} />
         </Route>
 

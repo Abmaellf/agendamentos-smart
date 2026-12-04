@@ -12,7 +12,7 @@ Concentrar a SPA React: bootstrap, providers, rotas, páginas, integração HTTP
 - montar a casca interna com topbar compartilhado, menu lateral responsivo, modo desktop recolhível para ícones e destinos explicitamente indisponíveis;
 - oferecer telas de autenticação, agenda, pacientes, importação administrativa
   de pacientes/agendamentos, Serviços oferecidos, pacotes, gestão administrativa
-  de usuários básicos, prévia global mockada e placeholders de
+  de usuários básicos, configuração global protegida e placeholders de
   profissional/configuração;
 - integrar com a API definida por `VITE_API_URL`.
 
@@ -38,8 +38,8 @@ não migrados.
   pela API, com defaults e resumo por linha;
 - `/users`: gestão de contas `USER` para o `ADMIN` da clínica, com autorização
   e cota efetiva decididas pela API;
-- `/platform/clinic-settings`: prévia restrita ao perfil mockado
-  `SUPER_ADMIN_GLOBAL`; não grava as configurações ilustrativas;
+- `/platform/sign-in`: entrada exclusiva do perfil `SUPER_ADMIN_GLOBAL`;
+- `/platform/clinic-settings`: consulta e alteração da cota de `USER` ativos por clínica;
 - `env.ts`: validação antecipada da URL da API;
 - `globals.css`: estilos Tailwind efetivamente carregados.
 
