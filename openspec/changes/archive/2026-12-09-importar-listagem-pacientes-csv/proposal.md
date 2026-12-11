@@ -2,14 +2,14 @@
 
 ## Why
 
-A listagem ZENFISIO fornecida é um CSV de pacientes, enquanto a importação existente aceita apenas XLSX de agendamentos. É necessário cadastrar esses pacientes sem perder os códigos de origem e sem confundir pessoas de mesmo nome.
+A listagem ZENFISIO fornecida é um CSV de pacientes, enquanto o fluxo XLSX existente importa pacientes com agendamentos. É necessário aceitar também essa lista no fluxo separado de pacientes, sem perder os códigos de origem ou confundir pessoas de mesmo nome.
 
 ## What Changes
 
-- Adicionar importação administrativa de pacientes por CSV UTF-8 com BOM opcional, delimitador `;` e cabeçalhos `Código`, `Nome` e `Data de cadastro`.
+- Adicionar importação administrativa de pacientes por CSV UTF-8 com BOM opcional, delimitador `;` e cabeçalhos `Código`, `Nome` e `Data de cadastro`, aceitando o layout de 31 colunas do anexo.
 - Associar cada código de origem ao paciente na clínica autenticada, com repetição idempotente e erros por linha.
 - Acrescentar uma tela de upload com seleção de unidade e resumo, acessível a partir da gestão de pacientes.
-- Não importar agendamentos nem campos vazios do anexo; não executar a importação dos dados reais nesta entrega.
+- Não importar agendamentos nem persistir as 28 colunas adicionais do anexo; não executar a importação dos dados reais nesta entrega.
 
 ## Capabilities
 

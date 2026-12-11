@@ -63,12 +63,21 @@ O menu lateral MUST apresentar a identidade visual da clínica, ícones e rótul
 
 ### Requirement: Destinos não implementados são apresentados sem navegação
 
-O menu lateral MUST apresentar Serviços, Relatórios e Financeiro com a indicação textual “Em breve”. Essas entradas MUST ser indisponíveis, não receber destino navegável e não alterar a rota nem iniciar operação de domínio quando ativadas.
+O menu lateral MUST apresentar Relatórios e Financeiro com a indicação textual
+“Em breve”. Essas entradas MUST ser indisponíveis, não receber destino
+navegável e não alterar a rota nem iniciar operação de domínio quando ativadas.
+Serviços deixa de ser um destino indisponível e passa a ser um agrupador com
+submenu navegável.
 
 #### Scenario: Tentativa de ativar um destino em breve
 
-- **WHEN** uma pessoa selecionar Serviços, Relatórios ou Financeiro
+- **WHEN** uma pessoa selecionar Relatórios ou Financeiro
 - **THEN** a aplicação MUST manter a rota atual e comunicar que o destino ainda não está disponível
+
+#### Scenario: Acesso ao agrupador de Serviços
+
+- **WHEN** uma pessoa autenticada visualizar o menu lateral
+- **THEN** a aplicação MUST apresentar Serviços como agrupador navegável sem o rótulo “Em breve” e MUST exibir seus destinos disponíveis
 
 ### Requirement: Menu lateral reproduz os elementos funcionais da referência visual
 
@@ -177,3 +186,86 @@ Quando os controles de data e agendamento forem fornecidos pela casca interna, a
 
 - **WHEN** a rota `/appointments` for renderizada com o topbar
 - **THEN** deve existir uma única instância funcional dos controles de data e da ação “Agendar”, e o conteúdo da agenda MUST continuar visível abaixo do topbar
+
+### Requirement: O menu de conta encerra a sessão
+
+A opção “Sair” do menu de conta MUST solicitar o encerramento da sessão e retirar a pessoa da área autenticada.
+
+#### Scenario: Logout concluído
+
+- **WHEN** uma pessoa autenticada ativar “Sair” e a API concluir `POST /auth/logout`
+- **THEN** a aplicação MUST fechar o menu, limpar o estado de dados autenticados, navegar para `/sign-in` e exibir confirmação de saída
+
+#### Scenario: Logout indisponível na API
+
+- **WHEN** uma pessoa autenticada ativar “Sair” e a chamada de logout falhar por rede ou por sessão já expirada
+- **THEN** a aplicação MUST limpar o estado local, navegar para `/sign-in` e não manter a área autenticada acessível pela interface atual
+
+#### Scenario: Ação de saída no menu aberto
+
+- **WHEN** uma pessoa abrir o menu de conta
+- **THEN** encontrará uma ação nomeada “Sair” com semântica de controle acionável e sem exigir uma rota intermediária
+
+### Requirement: O submenu Serviços oferece Serviços oferecidos
+
+O menu lateral MUST apresentar o item “Serviços oferecidos” no submenu
+“Serviços” e esse item MUST navegar para `/services/offerings` dentro da casca
+autenticada.
+
+#### Scenario: ADMIN abre Serviços oferecidos
+
+- **WHEN** uma pessoa `ADMIN` ativar “Serviços oferecidos”
+- **THEN** a aplicação MUST navegar para `/services/offerings`, marcar o item como ativo e renderizar a tela administrativa
+
+#### Scenario: BASIC acessa a rota administrativa
+
+- **WHEN** uma pessoa `BASIC` ativar “Serviços oferecidos” ou acessar `/services/offerings` diretamente
+- **THEN** a aplicação MUST manter a casca autenticada, informar que a gestão é exclusiva de administradores e não permitir mutations
+
+#### Scenario: Submenu preserva o destino de pacotes
+
+- **WHEN** uma pessoa ativar “Pacotes” dentro de Serviços
+- **THEN** a aplicação MUST continuar navegando para `/services/packages` sem alterar seu contrato existente
+
+### Requirement: A rota de Serviços oferecidos usa a casca interna responsiva
+
+A rota `/services/offerings` MUST usar o layout autenticado comum, com topbar e
+menu lateral responsivo, sem criar uma navegação paralela nem ocultar o
+conteúdo principal em telas amplas ou compactas.
+
+#### Scenario: Rota em viewport ampla
+
+- **WHEN** uma pessoa acessar `/services/offerings` em uma viewport ampla
+- **THEN** o conteúdo da gestão MUST permanecer visível ao lado do menu lateral e abaixo do topbar compartilhado
+
+#### Scenario: Rota em viewport compacta
+
+- **WHEN** uma pessoa acessar `/services/offerings` em uma viewport compacta
+- **THEN** o conteúdo MUST permanecer interativo e o submenu MUST continuar acessível pelo painel lateral acionável
+
+### Requirement: A área interna oferece a rota de importação
+
+A SPA MUST disponibilizar `/imports/patients-appointments` dentro do layout
+interno compartilhado. A rota MUST preservar o topbar e o menu lateral das
+demais áreas autenticadas e MUST delegar a autorização da operação à API.
+
+#### Scenario: Navegação administrativa
+
+- **WHEN** uma pessoa `ADMIN` selecionar a opção de importação no menu
+- **THEN** a aplicação MUST navegar para `/imports/patients-appointments` dentro da casca interna
+
+#### Scenario: Acesso direto sem permissão
+
+- **WHEN** uma pessoa `BASIC` abrir a rota diretamente
+- **THEN** a casca MUST permanecer disponível, mas a página MUST apresentar o estado de acesso administrativo e não oferecer envio
+
+### Requirement: O menu lateral identifica a importação
+
+O menu lateral MUST apresentar uma entrada textual de importação de pacientes e
+agendamentos, com estado ativo distinguível visualmente e por tecnologia
+assistiva quando a rota correspondente estiver aberta.
+
+#### Scenario: Entrada ativa
+
+- **WHEN** a rota `/imports/patients-appointments` estiver ativa
+- **THEN** o item de importação MUST indicar o destino atual sem duplicar a ação em outro item do menu
