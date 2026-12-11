@@ -58,6 +58,11 @@ Cada agendamento retornado MUST ser apresentado no dia calculado para seu fuso, 
 - **WHEN** um cartão for exibido em uma coluna diária, em uma faixa estreita de sobreposição ou em uma viewport estreita
 - **THEN** suas informações visíveis MUST permanecer legíveis sem barra de rolagem interna; o primeiro nome e o serviço podem ser quebrados ou truncados visualmente para caber no cartão, desde que a identificação completa do paciente, o serviço, o horário e o estado permaneçam disponíveis por nome acessível ou dica contextual
 
+#### Scenario: Pacientes simultâneos em atendimento de grupo
+
+- **WHEN** a API retornar dois ou mais agendamentos aceitos de pacientes distintos com intervalos sobrepostos no mesmo dia
+- **THEN** a agenda MUST renderizar um cartão separado por paciente na mesma faixa temporal, mantendo todos identificáveis e distribuindo os excedentes em linhas inferiores quando necessário
+
 ### Requirement: Criação manual carrega catálogos necessários
 
 O diálogo de criação MUST carregar pacientes, unidades e serviços antes do envio e MUST buscar profissionais filtrados pelo serviço selecionado, mantendo o profissional opcional. Os quatro catálogos MUST ser apresentados em campos que permitam localizar e selecionar uma opção por busca textual.
@@ -119,6 +124,21 @@ A criação MUST enviar paciente, unidade, serviço, profissional opcional, inst
 
 - **WHEN** o paciente já possuir outro agendamento sobreposto
 - **THEN** a API MUST rejeitar a criação com `PATIENT_APPOINTMENT_CONFLICT`, independentemente do tipo de serviço
+
+#### Scenario: Criação bem-sucedida em horário já ocupado
+
+- **WHEN** a pessoa criar para um paciente distinto um agendamento com intervalo sobreposto e a API confirmar capacidade disponível
+- **THEN** a interface MUST confirmar o sucesso, limpar/fechar o diálogo, refazer a consulta da agenda e apresentar o novo paciente como cartão separado no mesmo intervalo
+
+#### Scenario: Conflito ou capacidade esgotada
+
+- **WHEN** a API recusar a criação por conflito de paciente, conflito de profissional, capacidade esgotada ou falha de rede
+- **THEN** o diálogo MUST permanecer aberto e apresentar orientação associada ao erro quando disponível, sem informar que o agendamento foi criado
+
+#### Scenario: Cada paciente ocupa uma vaga própria
+
+- **WHEN** a pessoa registrar pacientes diferentes para o mesmo serviço e intervalo
+- **THEN** a interface MUST enviar uma criação independente para cada paciente e MUST manter a decisão de aceitação ou rejeição da vaga com a API
 
 ### Requirement: O cabeçalho da agenda comunica a identidade e o contexto da tela
 
@@ -210,22 +230,35 @@ A agenda MUST abrir um painel modal de detalhes ao selecionar um cartão e MUST 
 
 ### Requirement: O modal apresenta o estado inicial e a ação de início
 
-O modal MUST mapear `AGENDADO` para `Aguardando atendimento`, selecionar esse estado por padrão e oferecer a ação `Iniciar agendamento` para solicitar a transição para `ATENDENDO`.
+O modal MUST mapear `AGENDADO` para `Aguardando atendimento`, selecionar esse
+estado por padrão e oferecer a ação `Iniciar atendimento` para solicitar a
+transição para `ATENDENDO`.
 
 #### Scenario: Agendamento aguardando atendimento
 
 - **WHEN** o modal for aberto para um agendamento com status `AGENDADO`
-- **THEN** `Aguardando atendimento` MUST estar ativo, `Iniciar agendamento` MUST estar habilitado e `Cancelar agendamento` MUST estar habilitado
+- **THEN** `Aguardando atendimento` MUST estar ativo, `Iniciar atendimento`
+  MUST estar habilitado e `Cancelar agendamento` MUST estar habilitado
 
 #### Scenario: Iniciar atendimento
 
-- **WHEN** a pessoa acionar `Iniciar agendamento` e a API confirmar a transição
-- **THEN** o status MUST ser `ATENDENDO`, a interface MUST comunicar `Atendimento iniciado`, o controle de início MUST permanecer acionado/indisponível para reversão e o cancelamento MUST ficar desabilitado
+- **WHEN** a pessoa acionar `Iniciar atendimento` e a API confirmar a
+  transição
+- **THEN** o status MUST ser `ATENDENDO`, a interface MUST comunicar
+  `Em atendimento`, o controle de início MUST ficar indisponível e o
+  cancelamento MUST ficar desabilitado
+
+#### Scenario: Atendimento concluído pela API
+
+- **WHEN** uma consulta retornar o agendamento com status `FINALIZADO`
+- **THEN** o modal MUST comunicar `Atendida`, MUST impedir o início e MUST
+  manter o cancelamento desabilitado
 
 #### Scenario: Status já iniciado ou finalizado
 
 - **WHEN** o agendamento for aberto com status `ATENDENDO` ou `FINALIZADO`
-- **THEN** o modal MUST refletir o status retornado, MUST impedir o início novamente e MUST manter o cancelamento desabilitado
+- **THEN** o modal MUST refletir o status retornado, MUST impedir o início
+  novamente e MUST manter o cancelamento desabilitado
 
 ### Requirement: O cancelamento é limitado ao estado aguardando
 
@@ -490,3 +523,43 @@ Cada campo pesquisável MUST continuar associado ao rótulo e ao erro do `FormFi
 
 - **WHEN** a pessoa fechar o dropdown por Escape ou clicar fora sem escolher uma nova opção
 - **THEN** o campo MUST conservar a seleção anterior e o formulário MUST conservar o identificador anteriormente armazenado
+
+### Requirement: A agenda diferencia atendimento em andamento de atendimento concluído
+
+A agenda MUST apresentar `ATENDENDO` como `Em atendimento` com uma tarja/cor
+própria, diferente de `FINALIZADO`/`Atendida`, e MUST preservar o valor técnico
+retornado pela API no atributo de status.
+
+#### Scenario: Cartão em atendimento
+
+- **WHEN** a matriz renderizar um agendamento com status `ATENDENDO`
+- **THEN** o cartão MUST ter `data-status="ATENDENDO"`, MUST exibir
+  `Em atendimento` quando o status for anunciado e MUST usar a apresentação
+  visual própria do estado em andamento
+
+#### Scenario: Cartão atendido
+
+- **WHEN** a matriz renderizar um agendamento com status `FINALIZADO`
+- **THEN** o cartão MUST ter `data-status="FINALIZADO"`, MUST usar o rótulo
+  `Atendida` e MUST manter a apresentação visual de conclusão
+
+### Requirement: A legenda explica os cinco estados da agenda
+
+A legenda inferior MUST apresentar cinco grupos de cor, rótulo e descrição:
+amarelo `Aguardando atendimento` / `Paciente agendado`; a cor própria de
+andamento `Em atendimento` / `Atendimento em andamento`; verde `Atendida` /
+`Atendimento realizado`; grafite `Cancelado` / `Agendamento cancelado`; e
+vermelho `Falta` / `Paciente não compareceu`. Cada grupo MUST manter a
+informação textual disponível independentemente da percepção da cor.
+
+#### Scenario: Legenda com atendimento em andamento
+
+- **WHEN** a agenda renderizar a legenda
+- **THEN** MUST existir um grupo acessível com `Em atendimento` e
+  `Atendimento em andamento`, distinto do grupo `Atendida`
+
+#### Scenario: Acessibilidade dos grupos
+
+- **WHEN** uma pessoa navegar pela legenda usando tecnologia assistiva
+- **THEN** cada grupo MUST ser anunciado com estado e descrição, sem depender
+  somente da cor ou de uma abreviação

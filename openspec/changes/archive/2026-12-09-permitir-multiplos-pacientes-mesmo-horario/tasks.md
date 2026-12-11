@@ -19,6 +19,8 @@
 - [x] 3.2 Executar `npm run lint` e `npm run build`; corrigir regressões introduzidas e registrar separadamente falhas preexistentes ou bloqueios externos. Evidência: lint aprovado em 12/11/2026; build bloqueado somente pelos três erros TypeScript preexistentes de `CardDay` e seu teste legado.
 - [x] 3.3 Executar `openspec validate permitir-multiplos-pacientes-mesmo-horario --strict` e confirmar que proposal, delta spec, design e tarefas refletem a implementação e as verificações realizadas. Evidência: validação estrita aprovada em 12/11/2026.
 
+Reconciliação para arquivamento em 09/12/2026: o delta foi atualizado com os cenários atuais de `weekly-appointments`, preservando a distribuição dos cartões excedentes e os conflitos de serviço individual, capacidade e paciente. `openspec validate permitir-multiplos-pacientes-mesmo-horario --strict` passou após a reconciliação.
+
 ## Workflow follow-up
 
 - Após implementar, revisar e validar todas as tarefas, arquivar a change e conferir a promoção da spec `weekly-appointments`.
