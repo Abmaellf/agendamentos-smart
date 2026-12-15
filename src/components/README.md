@@ -33,9 +33,10 @@ Reunir elementos visuais reutilizados por layouts e páginas, além de component
 ## Pontos de entrada e fluxos de entrada
 
 - `AppLayout` entra por `AppTopbar` e `AppSidebar`, com a mesma definição tipada de entradas em ambos os breakpoints;
-- `AppTopbar` concentra o hamburger, busca local, navegação temporal, ação de agendamento, notificações apresentacionais e menu de perfil;
+- `AppTopbar` concentra o hamburger, busca local, navegação temporal, ação de agendamento, notificações apresentacionais e menu de perfil. Em `/appointments`, mostra entre calendário e ação de agendamento o seletor de unidade para `ADMIN`, usando o estado compartilhado da casca;
 - em rotas `/platform/*`, o topbar omite controles operacionais da agenda e
   não consulta a sessão tipada `ADMIN`/`BASIC`;
+- o seletor da agenda apresenta apenas unidades autorizadas da clínica retornadas por `/api/units`, indica a escolhida e oferece nova tentativa quando o catálogo falha. `BASIC` e outras rotas não apresentam esse controle;
 - `account-menu.tsx` encerra a sessão por `POST /auth/logout`, limpa o cache autenticado e redireciona para `/sign-in` mesmo quando a API já não está disponível;
 - `AppointmentsPage` usa apenas componentes de `features/appointments`;
 - `Patient` é composto por `features/patients`; componentes específicos não
@@ -44,7 +45,7 @@ Reunir elementos visuais reutilizados por layouts e páginas, além de component
 ## Arquivos críticos
 
 - `AppSidebar/index.tsx`: navegação lateral, destinos disponíveis/indisponíveis e card informativo;
-- `AppTopbar/index.tsx`: ações globais da casca, data compartilhada e acionamento responsivo da sidebar;
+- `AppTopbar/index.tsx`: ações globais da casca, data e unidade compartilhadas com a agenda e acionamento responsivo da sidebar;
 - `account-menu.tsx`: avatar, identificação da conta e menu de perfil baseado no perfil remoto existente;
 - `form-field.tsx`: apresentação compartilhada de rótulo, controle e mensagem
   de erro; não contém schemas, chamadas HTTP ou regras de domínio;

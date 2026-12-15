@@ -51,7 +51,7 @@ export const appointmentsApi = baseApi.injectEndpoints({
         { type: 'PatientCatalog', id: `UNIT-${unitId}` },
       ],
     }),
-    getUnits: builder.query<UnitOption[], void>({
+    getUnits: builder.query<UnitOption[], string | void>({
       query: () => ({ url: '/api/units' }),
       transformResponse: (response: unknown) =>
         contentOf(response as CollectionResponse<UnitOption>),

@@ -15,6 +15,7 @@ import { Helmet } from 'react-helmet-async'
 
 import type { AppointmentStatus } from '@/@types/appointment'
 import type { Appointment } from '@/@types/appointment'
+import { useAgendaUnit } from '@/_layout/agenda-unit-context'
 import { useAppShellDate } from '@/_layout/app-shell-context'
 import { useCompactViewport } from '@/_layout/use-compact-viewport'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -26,8 +27,6 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import {
-  useGetUnitsQuery,
-  useGetAppointmentSessionQuery,
   useGetAppointmentsQuery,
   useStartCurrentHourMutation,
 } from '@/features/appointments/api/appointments'
@@ -138,24 +137,39 @@ export function AppointmentsPage() {
   const weekStart = startOfWeek(selectedDate, { weekStartsOn: 1 })
   const weekEnd = addDays(weekStart, 7)
 
-  const sessionQuery = useGetAppointmentSessionQuery()
+  const { sessionQuery, unitsQuery, unitOptions, selectedUnitId, selectedUnitName } =
+    useAgendaUnit()
   const session = sessionQuery.data
-  const unitsQuery = useGetUnitsQuery(undefined, { skip: !session })
-  const activeUnit = unitsQuery.data?.find(
-    (unit) => unit.id === session?.activeUnitId,
+  const activeUnit = unitOptions.find(
+    (unit) => unit.id === selectedUnitId,
   )
   const appointmentsQuery = useGetAppointmentsQuery(
     {
-      unitId: session?.activeUnitId ?? '',
+      unitId: selectedUnitId ?? '',
       from: weekStart.toISOString(),
       to: weekEnd.toISOString(),
     },
-    { skip: !session },
+    { skip: !selectedUnitId },
   )
 
-  const loading = sessionQuery.isLoading || appointmentsQuery.isLoading
-  const failed = sessionQuery.isError || appointmentsQuery.isError
-  const appointments = appointmentsQuery.data ?? []
+  const adminCatalogLoading =
+    session?.user.role === 'ADMIN' && unitsQuery.isLoading
+  const adminCatalogFailed =
+    session?.user.role === 'ADMIN' && unitsQuery.isError
+  const unitUnavailable =
+    session?.user.role === 'ADMIN' &&
+    !adminCatalogLoading &&
+    !adminCatalogFailed &&
+    !selectedUnitId
+  const loading =
+    sessionQuery.isLoading ||
+    adminCatalogLoading ||
+    (Boolean(selectedUnitId) &&
+      appointmentsQuery.isFetching &&
+      !appointmentsQuery.currentData)
+  const failed =
+    sessionQuery.isError || adminCatalogFailed || appointmentsQuery.isError
+  const appointments = appointmentsQuery.currentData ?? []
   const weeklyGrid = useMemo(
     () =>
       isCompactViewport
@@ -174,6 +188,7 @@ export function AppointmentsPage() {
   const [clockNow, setClockNow] = useState(() => new Date())
   const [expandedHourKey, setExpandedHourKey] = useState<string | null>(null)
   const [actionFeedback, setActionFeedback] = useState<{
+    unitId: string
     tone: 'success' | 'error'
     message: string
   } | null>(null)
@@ -211,7 +226,12 @@ export function AppointmentsPage() {
 
   useEffect(() => {
     setExpandedHourKey(null)
-  }, [currentHourKey, selectedDate])
+  }, [currentHourKey, selectedDate, selectedUnitId])
+
+  useEffect(() => {
+    setSelectedAppointment(null)
+    setActionFeedback(null)
+  }, [selectedUnitId])
 
   useEffect(() => {
     if (!expandedHourKey) return
@@ -260,8 +280,8 @@ export function AppointmentsPage() {
     [dayColumnWidth, weeklyGrid],
   )
   const selectedDayKey = format(selectedDate, 'yyyy-MM-dd')
-  actionContextRef.current = session && currentHour
-    ? `${session.activeUnitId}-${selectedDayKey}-${currentHourKey}`
+  actionContextRef.current = selectedUnitId && currentHour
+    ? `${selectedUnitId}-${selectedDayKey}-${currentHourKey}`
     : null
   const todayKey = format(new Date(), 'yyyy-MM-dd')
   const hasVisibleAppointments = weeklyGrid.some(
@@ -362,7 +382,8 @@ export function AppointmentsPage() {
 
   function retry() {
     void sessionQuery.refetch()
-    if (session) void appointmentsQuery.refetch()
+    if (session) void unitsQuery.refetch()
+    if (selectedUnitId) void appointmentsQuery.refetch()
   }
 
   function openAppointmentDetails(appointment: Appointment) {
@@ -370,7 +391,7 @@ export function AppointmentsPage() {
   }
 
   async function startAllInCurrentHour() {
-    if (!session || !currentHour || !activeUnit || startCurrentHourState.isLoading) {
+    if (!selectedUnitId || !currentHour || !activeUnit || startCurrentHourState.isLoading) {
       return
     }
 
@@ -379,7 +400,7 @@ export function AppointmentsPage() {
 
     try {
       const result = await startCurrentHour({
-        unitId: session.activeUnitId,
+        unitId: selectedUnitId,
         hourStart: currentHour.hourStart,
       }).unwrap()
       if (actionContextRef.current !== requestContext) return
@@ -387,6 +408,7 @@ export function AppointmentsPage() {
       try {
         await appointmentsQuery.refetch().unwrap()
         setActionFeedback({
+          unitId: selectedUnitId,
           tone: 'success',
           message:
             result.updatedCount > 0
@@ -395,6 +417,7 @@ export function AppointmentsPage() {
         })
       } catch {
         setActionFeedback({
+          unitId: selectedUnitId,
           tone: 'error',
           message:
             'Atendimentos iniciados; não foi possível atualizar a agenda.',
@@ -403,7 +426,11 @@ export function AppointmentsPage() {
     } catch (error) {
       if (actionContextRef.current !== requestContext) return
       setExpandedHourKey(null)
-      setActionFeedback({ tone: 'error', message: startCurrentHourErrorMessage(error) })
+      setActionFeedback({
+        unitId: selectedUnitId,
+        tone: 'error',
+        message: startCurrentHourErrorMessage(error),
+      })
     }
   }
 
@@ -500,7 +527,17 @@ export function AppointmentsPage() {
           </Alert>
         ) : null}
 
-        {actionFeedback ? (
+        {unitUnavailable ? (
+          <Alert className={feedbackPanelClassName}>
+            <CircleAlert aria-hidden="true" className="text-destructive" />
+            <AlertTitle>Unidade inicial indisponível.</AlertTitle>
+            <AlertDescription>
+              Escolha uma unidade autorizada no topo para visualizar a agenda.
+            </AlertDescription>
+          </Alert>
+        ) : null}
+
+        {actionFeedback && actionFeedback.unitId === selectedUnitId ? (
           <Alert
             role="status"
             className={cn(
@@ -519,9 +556,10 @@ export function AppointmentsPage() {
           </Alert>
         ) : null}
 
-        {!loading && !failed && !hasVisibleAppointments ? (
+        {!loading && !failed && !unitUnavailable && !hasVisibleAppointments ? (
           <Card className={`${feedbackPanelClassName} gap-0 shadow-none`}>
             <CardContent className="p-0 text-center">
+              {selectedUnitName ? `${selectedUnitName}: ` : null}
               {isCompactViewport
                 ? 'Nenhum agendamento neste dia.'
                 : 'Nenhum agendamento nesta semana.'}
@@ -529,9 +567,9 @@ export function AppointmentsPage() {
           </Card>
         ) : null}
 
-        {!loading && !failed ? (
+        {!loading && !failed && !unitUnavailable ? (
           <section
-            aria-label={isCompactViewport ? 'Agenda do dia' : 'Agenda semanal'}
+            aria-label={`${isCompactViewport ? 'Agenda do dia' : 'Agenda semanal'}${selectedUnitName ? ` - ${selectedUnitName}` : ''}`}
             data-testid="weekly-appointments"
             data-agenda-mode={isCompactViewport ? 'day' : 'week'}
             className="mx-4 mt-3 overflow-hidden rounded-2xl border border-[#dfe9ef] bg-white shadow-[0_8px_24px_rgb(40_72_91_/_8%)]"
@@ -1104,8 +1142,8 @@ export function AppointmentsPage() {
         ) : null}
       </main>
       <AppointmentDetailsDialog
-        appointment={selectedAppointment}
-        open={selectedAppointment !== null}
+        appointment={selectedAppointment?.unitId === selectedUnitId ? selectedAppointment : null}
+        open={Boolean(selectedAppointment && selectedAppointment.unitId === selectedUnitId)}
         onOpenChange={(open) => {
           if (!open) setSelectedAppointment(null)
         }}

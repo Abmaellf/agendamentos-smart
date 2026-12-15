@@ -4,23 +4,27 @@ import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppShellDateProvider } from '@/_layout/app-shell-context'
+import { AgendaUnitProvider } from '@/_layout/agenda-unit-context'
 import { AppTopbar } from '@/components/AppTopbar'
 import { renderWithProviders } from '@/test/render'
-import { server } from '@/test/server'
+import { apiScenario, server } from '@/test/server'
+import { basicSession, units } from '@/test/builders/appointment'
 
 function renderTopbar(
   options: Partial<React.ComponentProps<typeof AppTopbar>> = {},
 ) {
   return renderWithProviders(
     <AppShellDateProvider>
-      <AppTopbar
-        isSidebarCollapsed={false}
-        isCompactSidebarOpen={false}
-        isCompactViewport={false}
-        onToggleSidebar={vi.fn()}
-        onOpenCompactSidebar={vi.fn()}
-        {...options}
-      />
+      <AgendaUnitProvider enabled={options.isAppointmentsRoute ?? false}>
+        <AppTopbar
+          isSidebarCollapsed={false}
+          isCompactSidebarOpen={false}
+          isCompactViewport={false}
+          onToggleSidebar={vi.fn()}
+          onOpenCompactSidebar={vi.fn()}
+          {...options}
+        />
+      </AgendaUnitProvider>
     </AppShellDateProvider>,
   )
 }
@@ -32,6 +36,83 @@ describe('AppTopbar', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it('oferece o seletor de unidade entre calendário e agendamento para ADMIN', async () => {
+    const user = userEvent.setup()
+    apiScenario.catalogs.units = [
+      ...units,
+      { ...units[0], id: 'unit-b', name: 'Filial Norte' },
+    ]
+    renderTopbar({ isAppointmentsRoute: true })
+
+    const trigger = await screen.findByTestId('agenda-unit-trigger')
+    await waitFor(() =>
+      expect(trigger).toHaveTextContent('Unidade: Unidade Centro'),
+    )
+    const dateNavigation = screen.getByRole('navigation', {
+      name: 'Navegação de data da agenda',
+    })
+    const appointmentAction = await screen.findByRole('button', {
+      name: /agendamento de pacotes/i,
+    })
+    expect(
+      dateNavigation.compareDocumentPosition(trigger) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      trigger.compareDocumentPosition(appointmentAction) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+
+    trigger.focus()
+    await user.keyboard('{Enter}')
+    expect(
+      await screen.findByRole('menuitemradio', { name: 'Unidade Centro' }),
+    ).toHaveAttribute('aria-checked', 'true')
+    await user.click(screen.getByRole('menuitemradio', { name: 'Filial Norte' }))
+    expect(trigger).toHaveTextContent('Unidade: Filial Norte')
+  })
+
+  it('não oferece troca de unidade para BASIC ou fora da agenda', async () => {
+    renderTopbar()
+    expect(screen.queryByTestId('agenda-unit-trigger')).not.toBeInTheDocument()
+  })
+
+  it('não oferece troca de unidade ao BASIC na agenda', async () => {
+    apiScenario.session = basicSession
+    renderTopbar({ isAppointmentsRoute: true })
+    expect(await screen.findByRole('button', { name: /agendamento de pacotes/i })).toBeVisible()
+    expect(screen.queryByTestId('agenda-unit-trigger')).not.toBeInTheDocument()
+  })
+
+  it('não apresenta uma unidade de outro tenant no seletor da agenda', async () => {
+    const user = userEvent.setup()
+    apiScenario.catalogs.units = [
+      ...units,
+      { ...units[0], id: 'unit-other', name: 'Outra clínica', tenantId: 'tenant-b' },
+    ]
+    renderTopbar({ isAppointmentsRoute: true })
+
+    await user.click(await screen.findByTestId('agenda-unit-trigger'))
+    expect(await screen.findByRole('menuitemradio', { name: 'Unidade Centro' })).toBeVisible()
+    expect(screen.queryByRole('menuitemradio', { name: 'Outra clínica' })).not.toBeInTheDocument()
+  })
+
+  it('permite repetir a consulta das unidades no topo compacto', async () => {
+    const user = userEvent.setup()
+    apiScenario.catalogErrors.units = 503
+    renderTopbar({ isAppointmentsRoute: true, isCompactViewport: true })
+
+    const trigger = await screen.findByTestId('agenda-unit-trigger')
+    expect(trigger).toHaveClass('max-[720px]:order-4', 'max-[720px]:w-full')
+    trigger.focus()
+    await user.keyboard('{Enter}')
+    expect(await screen.findByText('Não foi possível carregar as unidades.')).toBeVisible()
+    apiScenario.catalogErrors.units = undefined
+    await user.click(screen.getByRole('menuitem', { name: 'Tentar novamente' }))
+    await user.click(trigger)
+    expect(await screen.findByRole('menuitemradio', { name: 'Unidade Centro' })).toBeVisible()
   })
 
   it('compartilha a data entre Hoje, navegação semanal e seleção direta', async () => {
