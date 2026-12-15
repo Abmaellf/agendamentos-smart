@@ -79,6 +79,17 @@ reservar sessões e envia `unitId`; a confirmação chama
 `POST /api/package-appointments/confirm` com `unitId`, fingerprint e
 `Idempotency-Key`.
 
+Uma célula livre e futura da agenda também abre esse mesmo
+`PackageAppointmentDialog`. Nesse caso, `Data inicial`, `Horário` e `Unidade`
+começam com o dia, o início da hora e a unidade exibidos na célula. Os campos
+continuam editáveis; `ADMIN` pode escolher outra unidade autorizada no modal,
+enquanto `BASIC` mantém a unidade da sessão. Trocar a unidade limpa paciente,
+pacote e prévia incompatíveis. A data inicial é o limite inferior da recorrência:
+a primeira sessão pode ocorrer depois, conforme os dias efetivos do pacote.
+Antes de prévia ou confirmação, o modal da célula bloqueia data e hora que já
+passaram no fuso da unidade efetiva. A API é responsável pela validação final
+e por rejeitar sessões passadas sem gravação parcial.
+
 O frontend usa esses filtros para orientar a seleção, mas a API permanece a
 autoridade para validar clínica, unidade, paciente, pacote e permissões. A
 validação correspondente no backend é uma dependência da API irmã e não está

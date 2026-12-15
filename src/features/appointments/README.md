@@ -16,10 +16,9 @@ front-end.
 
 O caminho externo de agenda é `/api/appointments` para consulta e criação.
 
-O topbar também expõe “Agendamento de Pacotes”. Nesta SPEC 01 ele é somente
-informativo e não chama a API nem cria dados; a contratação, a data inicial e a
-geração automática pertencem à SPEC 02. As definições administrativas ficam na
-feature irmã `packages` e não alteram o fluxo manual desta feature.
+O topbar também expõe “Agendamento de Pacotes”. A contratação usa o modal da
+feature irmã `packages`; as definições administrativas não alteram o fluxo
+manual desta feature.
 
 ## Estrutura
 
@@ -72,6 +71,24 @@ A consulta de agenda só inicia após a sessão e, para `ADMIN`, após a valida�
 da unidade no catálogo. O diálogo usa `skip` enquanto
 fechado e a mutação de criação invalida
 `Appointment/LIST`, fazendo a semana visível ser consultada novamente.
+
+### Agendar pacote pela célula
+
+Cada célula de hora livre e futura da agenda semanal ou diária compacta oferece
+um botão com nome acessível contendo dia, hora e unidade exibida. A hora só é
+livre se nenhum agendamento retornado ocupar parte de sua faixa real de 60
+minutos; a altura ampliada de um cartão não altera essa verificação. A ação não
+aparece para a hora já iniciada no fuso da unidade nem enquanto a consulta da
+agenda carrega ou falha. Cartões e o botão `+` da hora corrente mantêm suas
+ações próprias.
+
+O botão abre `PackageAppointmentDialog` com `Data inicial` igual ao dia da
+célula, `Horário` igual ao início da hora e `Unidade` igual à unidade da agenda.
+Os campos continuam editáveis conforme o papel da pessoa. A troca de unidade,
+data ou sessão exibida fecha o modal da célula e invalida seu contexto. A
+prévia e a confirmação usam os valores efetivos do formulário; uma confirmação
+bem sucedida invalida `Appointment/LIST` para atualizar a agenda. A API continua
+responsável por autorização, conflitos e validação definitiva de horários.
 
 ### Apresentação mobile
 

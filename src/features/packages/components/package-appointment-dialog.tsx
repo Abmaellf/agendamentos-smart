@@ -30,6 +30,7 @@ import {
   useGetProfessionalsQuery,
   useGetUnitsQuery,
 } from '@/features/appointments/api/appointments'
+import { isFutureLocalAppointmentTime } from '@/features/appointments/model/agenda-cell'
 import { cn } from '@/lib/utils'
 
 import {
@@ -60,6 +61,17 @@ const controlClassName =
 
 const requiredLabelClassName =
   "after:ml-1 after:text-[#d62839] after:content-['*']"
+
+const pastTimeMessage = 'O horário informado já passou. Escolha uma data e hora futuras.'
+
+function isPastAppointmentError(error: unknown) {
+  if (!error || typeof error !== 'object' || !('data' in error)) return false
+  const data = error.data
+  return Boolean(
+    data && typeof data === 'object' && 'code' in data &&
+    data.code === 'APPOINTMENT_IN_THE_PAST',
+  )
+}
 
 interface PackageTimePickerProps {
   value: string
@@ -160,27 +172,44 @@ interface PackageAppointmentDialogProps {
   session: AppointmentSession
   defaultDate?: string
   className?: string
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  initialSlot?: {
+    date: string
+    time: string
+    unitId: string
+  }
 }
 
 export function PackageAppointmentDialog({
   session,
   defaultDate,
   className,
+  open: controlledOpen,
+  onOpenChange,
+  initialSlot,
 }: PackageAppointmentDialogProps) {
-  const [open, setOpen] = useState(false)
-  const [unitId, setUnitId] = useState('')
+  const [internalOpen, setInternalOpen] = useState(false)
+  const open = controlledOpen ?? internalOpen
+  const [unitId, setUnitId] = useState(initialSlot?.unitId ?? '')
   const [patientId, setPatientId] = useState('')
   const [packageId, setPackageId] = useState('')
-  const [startDate, setStartDate] = useState(defaultDate ?? '')
-  const [time, setTime] = useState('')
+  const [startDate, setStartDate] = useState(initialSlot?.date ?? defaultDate ?? '')
+  const [time, setTime] = useState(initialSlot?.time ?? '')
   const [professionalId, setProfessionalId] = useState('')
   const [effectiveWeekDays, setEffectiveWeekDays] = useState<PackageWeekDay[]>(
     [],
   )
+  const [previewRequestKey, setPreviewRequestKey] = useState<string | null>(null)
+  const [actionError, setActionError] = useState('')
+  const [clockNow, setClockNow] = useState(() => new Date())
 
   const unitIsReadOnly = session.user.role === 'BASIC'
   const unitsQuery = useGetUnitsQuery(undefined, { skip: !open })
-  const effectiveUnitId = unitId
+  const selectedUnit = unitsQuery.data?.find(
+    (unit) => unit.id === unitId && unit.tenantId === session.tenantId,
+  )
+  const effectiveUnitId = selectedUnit?.id ?? ''
   const patientsQuery = useGetAppointmentPatientsQuery(effectiveUnitId, {
     skip: !open || !effectiveUnitId,
   })
@@ -204,8 +233,10 @@ export function PackageAppointmentDialog({
 
   const unitOptions = useMemo(
     () =>
-      unitsQuery.data?.map((unit) => ({ id: unit.id, label: unit.name })) ?? [],
-    [unitsQuery.data],
+      unitsQuery.data
+        ?.filter((unit) => unit.tenantId === session.tenantId)
+        .map((unit) => ({ id: unit.id, label: unit.name })) ?? [],
+    [session.tenantId, unitsQuery.data],
   )
   const patientOptions = useMemo(
     () =>
@@ -244,12 +275,72 @@ export function PackageAppointmentDialog({
     unitIsReadOnly &&
     unitsQuery.isSuccess &&
     !unitOptions.some((unit) => unit.id === session.activeUnitId)
+  const initialUnitUnavailable =
+    Boolean(initialSlot) &&
+    unitsQuery.isSuccess &&
+    Boolean(unitId) &&
+    !selectedUnit
   const hasUnit = Boolean(effectiveUnitId) && !basicUnitUnavailable
+  const timingCanBeEvaluated = Boolean(selectedUnit?.timeZone)
+  const timingValid =
+    !initialSlot ||
+    !timingCanBeEvaluated ||
+    Boolean(
+      selectedUnit?.timeZone &&
+        isFutureLocalAppointmentTime(
+          startDate,
+          time,
+          selectedUnit.timeZone,
+          clockNow,
+        ),
+    )
+  const currentRequestKey = JSON.stringify({
+    unitId: effectiveUnitId,
+    patientId,
+    packageId,
+    startDate,
+    time,
+    professionalId: professionalId || null,
+    effectiveWeekDays,
+  })
   const previewIsCurrent =
     Boolean(previewState.data) &&
+    previewRequestKey === currentRequestKey &&
+    timingValid &&
     previewState.data?.unitId === effectiveUnitId &&
     previewState.data?.patientId === patientId &&
     previewState.data?.packageId === packageId
+
+  useEffect(() => {
+    if (!open || !initialSlot) return
+    const updateClock = () => setClockNow(new Date())
+    const interval = window.setInterval(updateClock, 15_000)
+    document.addEventListener('visibilitychange', updateClock)
+    return () => {
+      window.clearInterval(interval)
+      document.removeEventListener('visibilitychange', updateClock)
+    }
+  }, [open, initialSlot])
+
+  useEffect(() => {
+    if (!controlledOpen || !initialSlot) return
+    setUnitId(initialSlot.unitId)
+    setPatientId('')
+    setPackageId('')
+    setStartDate(initialSlot.date)
+    setTime(initialSlot.time)
+    setProfessionalId('')
+    setEffectiveWeekDays([])
+    setPreviewRequestKey(null)
+    setActionError('')
+    setClockNow(new Date())
+    previewState.reset()
+  }, [
+    controlledOpen,
+    initialSlot?.date,
+    initialSlot?.time,
+    initialSlot?.unitId,
+  ])
 
   useEffect(() => {
     if (!open || !unitIsReadOnly || !unitsQuery.isSuccess) return
@@ -268,6 +359,24 @@ export function PackageAppointmentDialog({
 
   function resetPreview() {
     previewState.reset()
+    setPreviewRequestKey(null)
+    setActionError('')
+  }
+
+  function handleOpenChange(nextOpen: boolean) {
+    if (nextOpen) {
+      setUnitId(initialSlot?.unitId ?? '')
+      setPatientId('')
+      setPackageId('')
+      setStartDate(initialSlot?.date ?? defaultDate ?? '')
+      setTime(initialSlot?.time ?? '')
+      setProfessionalId('')
+      setEffectiveWeekDays([])
+      setClockNow(new Date())
+      resetPreview()
+    }
+    if (controlledOpen === undefined) setInternalOpen(nextOpen)
+    else onOpenChange?.(nextOpen)
   }
 
   function changeUnit(nextUnitId: string) {
@@ -303,24 +412,58 @@ export function PackageAppointmentDialog({
     ) {
       return
     }
-
-    try {
-      await preview({
-        packageId,
-        patientId,
-        unitId: effectiveUnitId,
+    if (
+      initialSlot &&
+      selectedUnit?.timeZone &&
+      !isFutureLocalAppointmentTime(
         startDate,
         time,
-        professionalId: professionalId || null,
-        effectiveWeekDays,
-      }).unwrap()
-    } catch {
-      toast.error('Não foi possível gerar a prévia.')
+        selectedUnit.timeZone,
+        new Date(),
+      )
+    ) {
+      setClockNow(new Date())
+      setPreviewRequestKey(null)
+      setActionError(pastTimeMessage)
+      return
+    }
+
+    const request = {
+      unitId: effectiveUnitId,
+      patientId,
+      packageId,
+      startDate,
+      time,
+      professionalId: professionalId || null,
+      effectiveWeekDays,
+    }
+    const requestKey = JSON.stringify(request)
+    setPreviewRequestKey(null)
+    try {
+      await preview(request).unwrap()
+      setPreviewRequestKey(requestKey)
+    } catch (error) {
+      toast.error(isPastAppointmentError(error) ? pastTimeMessage : 'Não foi possível gerar a prévia.')
     }
   }
 
   async function submit() {
-    if (!previewIsCurrent || !previewState.data) return
+    if (
+      initialSlot &&
+      (!selectedUnit?.timeZone ||
+        !isFutureLocalAppointmentTime(
+          startDate,
+          time,
+          selectedUnit.timeZone,
+          new Date(),
+        ))
+    ) {
+      setClockNow(new Date())
+      setPreviewRequestKey(null)
+      setActionError(pastTimeMessage)
+      return
+    }
+    if (!previewIsCurrent || !previewState.data || confirmState.isLoading) return
 
     try {
       await confirm({
@@ -336,9 +479,9 @@ export function PackageAppointmentDialog({
         fingerprint: previewState.data.fingerprint,
       }).unwrap()
       toast.success('Agendamentos do pacote criados.')
-      setOpen(false)
-    } catch {
-      toast.error('Não foi possível confirmar o pacote.')
+      handleOpenChange(false)
+    } catch (error) {
+      toast.error(isPastAppointmentError(error) ? pastTimeMessage : 'Não foi possível confirmar o pacote.')
     }
   }
 
@@ -359,24 +502,27 @@ export function PackageAppointmentDialog({
     !startDate ||
     !time ||
     effectiveWeekDays.length === 0 ||
+    !timingValid ||
     isLoading ||
     catalogsError ||
     previewState.isLoading
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button
-          type="button"
-          aria-label="Agendamento de Pacotes"
-          className={cn(
-            'h-11 rounded-xl border-[#143f32] bg-[#143f32] px-4 text-white shadow-sm hover:bg-[#0d3026] hover:text-white focus-visible:ring-[#78c85e]',
-            className,
-          )}
-        >
-          Agendamentos
-        </Button>
-      </DialogTrigger>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      {controlledOpen === undefined ? (
+        <DialogTrigger asChild>
+          <Button
+            type="button"
+            aria-label="Agendamento de Pacotes"
+            className={cn(
+              'h-11 rounded-xl border-[#143f32] bg-[#143f32] px-4 text-white shadow-sm hover:bg-[#0d3026] hover:text-white focus-visible:ring-[#78c85e]',
+              className,
+            )}
+          >
+            Agendamentos
+          </Button>
+        </DialogTrigger>
+      ) : null}
       <DialogContent className="max-h-[90vh] gap-0 overflow-y-auto p-0 sm:max-w-3xl">
         <div className="px-6 pt-6 pb-5 pr-14">
           <DialogHeader className="flex-row items-start gap-3 space-y-0 text-left">
@@ -506,6 +652,23 @@ export function PackageAppointmentDialog({
             </p>
           ) : null}
 
+          {initialUnitUnavailable ? (
+            <p role="alert" className="rounded-lg bg-[#fff1f1] px-3 py-2 text-sm text-[#a61b2b]">
+              A unidade da agenda não está disponível para este fluxo.
+            </p>
+          ) : null}
+
+          {initialSlot && timingCanBeEvaluated && startDate && time && !timingValid ? (
+            <p role="alert" className="rounded-lg bg-[#fff1f1] px-3 py-2 text-sm text-[#a61b2b]">
+              O horário informado já passou. Escolha uma data e hora futuras.
+            </p>
+          ) : null}
+          {actionError && timingValid ? (
+            <p role="alert" className="rounded-lg bg-[#fff1f1] px-3 py-2 text-sm text-[#a61b2b]">
+              {actionError}
+            </p>
+          ) : null}
+
           {hasUnit && patientsQuery.isSuccess && patientOptions.length === 0 ? (
             <p className="text-sm text-[#718196]">
               Nenhum paciente disponível para esta unidade.
@@ -591,7 +754,7 @@ export function PackageAppointmentDialog({
               <Button
                 type="button"
                 onClick={() => void submit()}
-                disabled={confirmState.isLoading}
+                disabled={confirmState.isLoading || !timingValid}
                 className="w-full bg-[#078f58] text-white hover:bg-[#057949]"
               >
                 {confirmState.isLoading
