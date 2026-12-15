@@ -2,7 +2,9 @@ import { format } from 'date-fns'
 import { ptBR } from 'date-fns/locale/pt-BR'
 import {
   Bell,
+  Building2,
   CalendarDays,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Menu,
@@ -11,12 +13,22 @@ import {
 import { useEffect, useRef, useState } from 'react'
 
 import { useGetAppointmentSessionQuery } from '@/features/appointments/api/appointments'
+import { useAgendaUnit } from '@/_layout/agenda-unit-context'
 import { useAppShellDate } from '@/_layout/app-shell-context'
 import { PackageAppointmentDialog } from '@/features/packages/components/package-appointment-dialog'
 
 import AccountMenu from '../account-menu'
 import { Button } from '../ui/button'
 import { Input } from '../ui/input'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from '../ui/dropdown-menu'
 import { cn } from '@/lib/utils'
 
 export interface AppTopbarProps {
@@ -62,6 +74,8 @@ export function AppTopbar({
   const { data: session } = useGetAppointmentSessionQuery(undefined, {
     skip: isPlatformRoute,
   })
+  const { unitsQuery, unitOptions, selectedUnitId, selectedUnitName, selectUnit } =
+    useAgendaUnit()
   const isMobileAppointments = isCompactViewport && isAppointmentsRoute
 
   useEffect(() => {
@@ -206,6 +220,67 @@ export function AppTopbar({
           </Button>
         </nav>
       </div> : null}
+
+      {isAppointmentsRoute && session?.user.role === 'ADMIN' ? (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="outline"
+              aria-label="Escolher unidade da agenda"
+              title={selectedUnitName ?? 'Unidade inicial indisponível'}
+              data-testid="agenda-unit-trigger"
+              className="h-11 max-w-64 min-w-0 shrink-0 rounded-xl border-[#dce8e1] bg-white px-3 text-[#20382d] shadow-sm hover:bg-[#edf8f2] hover:text-[#143f32] max-[720px]:order-4 max-[720px]:w-full max-[720px]:max-w-none"
+            >
+              <Building2 aria-hidden="true" className="size-4 shrink-0" />
+              <span className="truncate">
+                {selectedUnitName
+                  ? `Unidade: ${selectedUnitName}`
+                  : unitsQuery.isError
+                    ? 'Unidades indisponíveis'
+                    : unitsQuery.isLoading
+                      ? 'Carregando unidades...'
+                      : 'Unidade inicial indisponível'}
+              </span>
+              <ChevronDown aria-hidden="true" className="size-4 shrink-0" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="start"
+            aria-label="Unidades da agenda"
+            className="w-[min(18rem,calc(100vw-2rem))]"
+          >
+            <DropdownMenuLabel>Unidade da agenda</DropdownMenuLabel>
+            {unitsQuery.isError ? (
+              <>
+                <DropdownMenuItem disabled>
+                  Não foi possível carregar as unidades.
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void unitsQuery.refetch()}>
+                  Tentar novamente
+                </DropdownMenuItem>
+              </>
+            ) : unitsQuery.isLoading ? (
+              <DropdownMenuItem disabled>Carregando unidades...</DropdownMenuItem>
+            ) : unitOptions.length ? (
+              <DropdownMenuRadioGroup
+                value={selectedUnitId ?? ''}
+                onValueChange={selectUnit}
+              >
+                {unitOptions.map((unit) => (
+                  <DropdownMenuRadioItem key={unit.id} value={unit.id}>
+                    {unit.name}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            ) : (
+              <DropdownMenuItem disabled>
+                Nenhuma unidade disponível.
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ) : null}
 
       <div
         data-testid={

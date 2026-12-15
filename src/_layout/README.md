@@ -11,7 +11,7 @@ Fornecer estruturas visuais compartilhadas para rotas de autenticação e para a
 
 ## Dependências internas e externas
 
-- internas: `components/AppTopbar`, `components/AppSidebar`, estado de data da casca e páginas montadas pelo Router;
+- internas: `components/AppTopbar`, `components/AppSidebar`, estados de data e unidade da agenda na casca e páginas montadas pelo Router;
 - externas: React e `react-router-dom`;
 - módulos relacionados: `src/Router.tsx`, `src/page/auth` e páginas internas.
 
@@ -24,12 +24,13 @@ Fornecer estruturas visuais compartilhadas para rotas de autenticação e para a
 - `auth.tsx`: moldura das rotas `/sign-in` e `/sign-up`;
 - `app.tsx`: moldura de `/appointments`, `/paciente`, `/doctor` e `/configuration`;
 - `app-shell-context.tsx`: estado local da data usada pelo topbar e pela agenda.
+- `agenda-unit-context.tsx`: consulta a sessão e o catálogo autorizado, compartilha a unidade exibida entre topbar e agenda e reinicia a escolha quando a identidade da sessão muda.
 
 ## Regras próprias do módulo
 
 - O layout interno deve funcionar como guarda central: validar sessão, e-mail confirmado e contexto de `tenantId` antes de renderizar páginas privadas.
 - Usuário com senha temporária deve ser direcionado ao fluxo obrigatório de troca de senha antes da área interna.
-- A unidade padrão deve estar disponível no contexto do layout; a seleção entre várias unidades fica preparada, mas não operacional no primeiro MVP.
+- Na rota `/appointments`, `ADMIN` pode escolher uma unidade autorizada da própria clínica para visualizar a agenda. A escolha é local à casca e não altera `activeUnitId` da sessão ou outros fluxos; `BASIC` mantém sua unidade fixa.
 - Navegação deve considerar as permissões de `ADMIN` e `BASIC`, sem tratar a ocultação visual como autorização suficiente.
 - Logout deve encerrar a sessão e impedir o retorno a conteúdo privado pelo histórico do navegador.
 
@@ -41,4 +42,5 @@ Fornecer estruturas visuais compartilhadas para rotas de autenticação e para a
   apresenta busca/data/agendamento da clínica. A página global mockada usa a
   casca, mas sua rota e menu são guardados pelo perfil `SUPER_ADMIN_GLOBAL`.
 - A data exibida pelo topbar é estado local da casca, não é persistida e é consumida pela agenda quando a rota `/appointments` está ativa.
+- A unidade exibida na agenda também é estado local. A lista usa `/api/units` no contexto da sessão; a API continua responsável por autorizar `unitId` em cada operação.
 - O provider de tema Tailwind aparece somente em comentário e não é montado aqui.

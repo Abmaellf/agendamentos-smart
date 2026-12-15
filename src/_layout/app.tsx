@@ -5,6 +5,7 @@ import { useLocation } from 'react-router-dom'
 import { AppSidebar } from '@/components/AppSidebar'
 import { AppTopbar } from '@/components/AppTopbar'
 
+import { AgendaUnitProvider } from './agenda-unit-context'
 import { AppShellDateProvider } from './app-shell-context'
 import { useCompactViewport } from './use-compact-viewport'
 
@@ -40,39 +41,41 @@ export function AppLayout() {
 
   return (
     <AppShellDateProvider>
-      <div className="flex min-h-screen bg-[#f4f8f5] text-[#20382d]">
-        <AppSidebar variant="desktop" isCollapsed={isSidebarCollapsed} />
-        <div
-          className="min-w-0 flex-1"
-          data-testid="app-content-shell"
-          style={
-            {
-              '--app-sidebar-width': isSidebarCollapsed ? '4.5rem' : '18rem',
-            } as CSSProperties
-          }
-        >
-          <AppTopbar
-            isSidebarCollapsed={isSidebarCollapsed}
-            isCompactSidebarOpen={isCompactSidebarOpen}
-            isCompactViewport={compactViewport}
-            isAppointmentsRoute={location.pathname === '/appointments'}
-            isPlatformRoute={location.pathname.startsWith('/platform/')}
-            onToggleSidebar={() =>
-              setIsSidebarCollapsed((collapsed) => !collapsed)
+      <AgendaUnitProvider enabled={location.pathname === '/appointments'}>
+        <div className="flex min-h-screen bg-[#f4f8f5] text-[#20382d]">
+          <AppSidebar variant="desktop" isCollapsed={isSidebarCollapsed} />
+          <div
+            className="min-w-0 flex-1"
+            data-testid="app-content-shell"
+            style={
+              {
+                '--app-sidebar-width': isSidebarCollapsed ? '4.5rem' : '18rem',
+              } as CSSProperties
             }
-            onOpenCompactSidebar={() => setIsCompactSidebarOpen(true)}
-          />
-          <AppSidebar
-            variant="compact"
-            isOpen={isCompactSidebarOpen}
-            onClose={closeCompactSidebar}
-            onNavigate={closeCompactSidebar}
-          />
-          <main className="min-h-[calc(100vh-5rem)] min-w-0">
-            <Outlet />
-          </main>
+          >
+            <AppTopbar
+              isSidebarCollapsed={isSidebarCollapsed}
+              isCompactSidebarOpen={isCompactSidebarOpen}
+              isCompactViewport={compactViewport}
+              isAppointmentsRoute={location.pathname === '/appointments'}
+              isPlatformRoute={location.pathname.startsWith('/platform/')}
+              onToggleSidebar={() =>
+                setIsSidebarCollapsed((collapsed) => !collapsed)
+              }
+              onOpenCompactSidebar={() => setIsCompactSidebarOpen(true)}
+            />
+            <AppSidebar
+              variant="compact"
+              isOpen={isCompactSidebarOpen}
+              onClose={closeCompactSidebar}
+              onNavigate={closeCompactSidebar}
+            />
+            <main className="min-h-[calc(100vh-5rem)] min-w-0">
+              <Outlet />
+            </main>
+          </div>
         </div>
-      </div>
+      </AgendaUnitProvider>
     </AppShellDateProvider>
   )
 }

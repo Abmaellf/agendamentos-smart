@@ -42,8 +42,8 @@ em `baseApi` → `axiosBaseQuery` → API.
 
 A página consome a data compartilhada pela casca, calcula o intervalo semanal,
 apresenta carregamento, erro e estado vazio e distribui os registros nos cinco
-dias úteis em uma matriz com régua de 07:00 a 20:00. O `AppTopbar` fornece a navegação temporal e abre o
-`CreateAppointmentDialog`, que mantém a mesma implementação de criação e usa
+dias úteis em uma matriz com régua de 07:00 a 20:00. O `AppTopbar` fornece a navegação temporal e a ação de agendamento por pacote. O
+`CreateAppointmentDialog` mantém a implementação de criação manual e usa
 `FormField` e `SearchableSelect` compartilhados para a apresentação acessível
 dos controles de catálogo. Para a criação manual, Unidade é o contexto do
 catálogo de Paciente: `ADMIN` seleciona a unidade primeiro, o catálogo de
@@ -58,7 +58,18 @@ visível porém sem edição e só pode ser enviada quando estiver presente no
 catálogo autorizado pela API. `ADMIN` mantém a seleção editável entre as
 unidades retornadas. Essa regra visual não substitui o escopo e a autorização
 aplicados pelo backend.
-A consulta de agenda só inicia após a sessão. O diálogo usa `skip` enquanto
+A unidade exibida na agenda é escolhida no topbar apenas por `ADMIN`, entre as
+unidades retornadas por `/api/units` para a clínica autenticada. A seleção
+começa em `activeUnitId` quando ela consta no catálogo, mantém a data visível e
+refaz `GET /api/appointments` com o `unitId` escolhido. Enquanto a nova consulta
+carrega ou falha, cartões e ações da unidade anterior não aparecem no novo
+contexto. O fuso da unidade escolhida orienta a ação da hora corrente. Para
+`BASIC`, a agenda continua limitada a `activeUnitId` e não mostra o seletor.
+Essa escolha de visualização é temporária e não altera a unidade da sessão nem
+as escolhas próprias dos diálogos de criação manual e por pacote; a autorização
+do `unitId` permanece com a API.
+A consulta de agenda só inicia após a sessão e, para `ADMIN`, após a validação
+da unidade no catálogo. O diálogo usa `skip` enquanto
 fechado e a mutação de criação invalida
 `Appointment/LIST`, fazendo a semana visível ser consultada novamente.
 
@@ -71,6 +82,8 @@ a pesquisa global, `Hoje`, o agendamento manual `Agendar` e o seletor
 `Semana`/`Dia`/`Lista` não são exibidos nessa rota. `Agendamento de Pacotes`,
 notificações, perfil e menu lateral continuam acessíveis. Essa diferença é
 somente de apresentação e não altera a autorização ou os contratos da API.
+O seletor de unidade também permanece acessível no topbar compacto para `ADMIN`,
+reorganizado sem sobrepor a navegação do dia.
 O calendário mobile mantém uma única coluna com a régua de horários afixada na
 lateral da matriz durante a rolagem e remove o bloco decorativo grande do
 calendário do cabeçalho. A régua mobile usa 60 px para preservar uma faixa
