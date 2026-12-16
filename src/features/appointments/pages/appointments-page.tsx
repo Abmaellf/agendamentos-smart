@@ -30,6 +30,8 @@ import {
   useGetAppointmentsQuery,
   useStartCurrentHourMutation,
 } from '@/features/appointments/api/appointments'
+import { isEmptyAppointmentHour, isFutureLocalAppointmentTime } from '@/features/appointments/model/agenda-cell'
+import { PackageAppointmentDialog } from '@/features/packages/components/package-appointment-dialog'
 import { cn } from '@/lib/utils'
 
 import { AppointmentDetailsDialog } from '../components/appointment-details-dialog'
@@ -131,11 +133,22 @@ const DEFAULT_DAY_COLUMN_WIDTH_PX = 320
 const CURRENT_HOUR_ACTION_CORNER_SIZE_PX = 72
 const APPOINTMENT_CARD_INSET_PX = 4
 
+interface SelectedAgendaCell {
+  date: string
+  time: string
+  unitId: string
+  agendaDate: number
+  sessionKey: string
+}
+
 export function AppointmentsPage() {
   const { selectedDate } = useAppShellDate()
   const isCompactViewport = useCompactViewport()
-  const weekStart = startOfWeek(selectedDate, { weekStartsOn: 1 })
-  const weekEnd = addDays(weekStart, 7)
+  const weekStart = useMemo(
+    () => startOfWeek(selectedDate, { weekStartsOn: 1 }),
+    [selectedDate],
+  )
+  const weekEnd = useMemo(() => addDays(weekStart, 7), [weekStart])
 
   const { sessionQuery, unitsQuery, unitOptions, selectedUnitId, selectedUnitName } =
     useAgendaUnit()
@@ -185,6 +198,7 @@ export function AppointmentsPage() {
   const [hoveredDayHour, setHoveredDayHour] = useState<string | null>(null)
   const [selectedAppointment, setSelectedAppointment] =
     useState<Appointment | null>(null)
+  const [selectedCell, setSelectedCell] = useState<SelectedAgendaCell | null>(null)
   const [clockNow, setClockNow] = useState(() => new Date())
   const [expandedHourKey, setExpandedHourKey] = useState<string | null>(null)
   const [actionFeedback, setActionFeedback] = useState<{
@@ -231,7 +245,21 @@ export function AppointmentsPage() {
   useEffect(() => {
     setSelectedAppointment(null)
     setActionFeedback(null)
+    setSelectedCell(null)
   }, [selectedUnitId])
+
+  const sessionKey = session
+    ? `${session.tenantId}:${session.user.id}:${session.user.role}`
+    : ''
+  const agendaDate = selectedDate.getTime()
+  const cellContextIsCurrent =
+    selectedCell?.unitId === selectedUnitId &&
+    selectedCell?.agendaDate === agendaDate &&
+    selectedCell?.sessionKey === sessionKey
+
+  useEffect(() => {
+    setSelectedCell(null)
+  }, [agendaDate, sessionKey])
 
   useEffect(() => {
     if (!expandedHourKey) return
@@ -794,6 +822,18 @@ export function AppointmentsPage() {
                                 (item) => item.hour === hour,
                               )
                               const cellKey = `${day.key}-${hour}`
+                              const time = `${String(hour).padStart(2, '0')}:00`
+                              const canOpenPackage =
+                                Boolean(session && activeUnit?.timeZone && selectedUnitId) &&
+                                !appointmentsQuery.isFetching &&
+                                !appointmentsQuery.isError &&
+                                isEmptyAppointmentHour(day.appointments, hour) &&
+                                isFutureLocalAppointmentTime(
+                                  day.key,
+                                  time,
+                                  activeUnit?.timeZone ?? '',
+                                  clockNow,
+                                )
 
                               return (
                                 <div
@@ -802,7 +842,7 @@ export function AppointmentsPage() {
                                   data-row-top={row?.topPx}
                                   data-row-height={row?.heightPx}
                                   data-hovered={hoveredDayHour === cellKey}
-                                  aria-hidden="true"
+                                  aria-hidden={!canOpenPackage}
                                   onMouseEnter={() => {
                                     setHoveredHour(hour)
                                     setHoveredDayHour(cellKey)
@@ -821,7 +861,39 @@ export function AppointmentsPage() {
                                     top: `${row?.topPx ?? (hour - WEEK_GRID_START_HOUR) * HOUR_HEIGHT_PX}px`,
                                     height: `${row?.heightPx ?? HOUR_HEIGHT_PX}px`,
                                   }}
-                                />
+                                >
+                                  {canOpenPackage ? (
+                                    <button
+                                      type="button"
+                                      data-testid={`appointment-cell-${cellKey}`}
+                                      aria-label={`Agendar pacote em ${dayName(day.date)} ${dayDateLabel(day.date)} às ${time} na ${selectedUnitName}`}
+                                      className="absolute inset-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#6F3CFF] focus-visible:outline-offset-[-2px]"
+                                      onClick={() => {
+                                        if (
+                                          !session ||
+                                          !selectedUnitId ||
+                                          !activeUnit?.timeZone ||
+                                          appointmentsQuery.isFetching ||
+                                          appointmentsQuery.isError ||
+                                          !isEmptyAppointmentHour(day.appointments, hour) ||
+                                          !isFutureLocalAppointmentTime(
+                                            day.key,
+                                            time,
+                                            activeUnit.timeZone,
+                                            new Date(),
+                                          )
+                                        ) return
+                                        setSelectedCell({
+                                          date: day.key,
+                                          time,
+                                          unitId: selectedUnitId,
+                                          agendaDate,
+                                          sessionKey,
+                                        })
+                                      }}
+                                    />
+                                  ) : null}
+                                </div>
                               )
                             })(),
                           )}
@@ -1149,6 +1221,16 @@ export function AppointmentsPage() {
         }}
         onStatusUpdated={setSelectedAppointment}
       />
+      {selectedCell && cellContextIsCurrent && session ? (
+        <PackageAppointmentDialog
+          session={session}
+          open
+          onOpenChange={(open) => {
+            if (!open) setSelectedCell(null)
+          }}
+          initialSlot={selectedCell}
+        />
+      ) : null}
     </>
   )
 }

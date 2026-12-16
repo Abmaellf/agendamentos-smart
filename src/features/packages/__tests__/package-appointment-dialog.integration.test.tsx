@@ -1,7 +1,8 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { useState } from 'react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { PackageAppointmentDialog } from '../components/package-appointment-dialog'
 import { adminSession, basicSession } from '@/test/builders/appointment'
@@ -148,6 +149,8 @@ function setupPackageApi() {
 }
 
 describe('diálogo de agendamento por pacote', () => {
+  afterEach(() => vi.useRealTimers())
+
   it('apresenta o formulário orientado e a ação primária da referência', async () => {
     const user = userEvent.setup()
     setupPackageApi()
@@ -373,5 +376,103 @@ describe('diálogo de agendamento por pacote', () => {
     expect(
       screen.getByRole('button', { name: /gerar prévia/i }),
     ).toBeDisabled()
+  })
+
+  it('usa os valores de duas células consecutivas e preserva a abertura independente do topbar', async () => {
+    vi.setSystemTime(new Date('2026-08-13T16:30:00.000Z'))
+    const user = userEvent.setup()
+    setupPackageApi()
+
+    function CellHarness() {
+      const [slot, setSlot] = useState<{ date: string; time: string; unitId: string } | null>(null)
+      return (
+        <>
+          <button onClick={() => setSlot({ date: '2026-08-13', time: '14:00', unitId: 'unit-a' })}>Primeira célula</button>
+          <button onClick={() => setSlot({ date: '2026-08-14', time: '09:00', unitId: 'unit-a' })}>Segunda célula</button>
+          <PackageAppointmentDialog session={adminSession} defaultDate="2026-08-13" />
+          {slot ? (
+            <PackageAppointmentDialog
+              session={adminSession}
+              open
+              onOpenChange={(open) => { if (!open) setSlot(null) }}
+              initialSlot={slot}
+            />
+          ) : null}
+        </>
+      )
+    }
+
+    renderWithProviders(<CellHarness />)
+    await user.click(screen.getByRole('button', { name: 'Primeira célula' }))
+    expect(await screen.findByRole('combobox', { name: 'Unidade' })).toHaveTextContent('Unidade Centro')
+    expect(screen.getByLabelText('Data inicial')).toHaveValue('2026-08-13')
+    expect(screen.getByRole('combobox', { name: 'Horário' })).toHaveTextContent('14:00')
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await user.click(screen.getByRole('button', { name: 'Segunda célula' }))
+    expect(await screen.findByRole('dialog', { name: /agendamento de pacotes/i })).toBeVisible()
+    expect(screen.getByLabelText('Data inicial')).toHaveValue('2026-08-14')
+    expect(screen.getByRole('combobox', { name: 'Horário' })).toHaveTextContent('09:00')
+
+    await user.keyboard('{Escape}')
+    await user.click(screen.getByRole('button', { name: /agendamento de pacotes/i }))
+    expect(await screen.findByRole('dialog', { name: /agendamento de pacotes/i })).toBeVisible()
+    expect(screen.getByRole('combobox', { name: 'Horário' })).toHaveTextContent('Selecione o horário')
+  })
+
+  it('permite editar unidade, data e hora e envia a data inicial mesmo quando a primeira sessão é posterior', async () => {
+    vi.setSystemTime(new Date('2026-08-13T16:30:00.000Z'))
+    const user = userEvent.setup()
+    apiScenario.catalogs.units.push({ id: 'unit-b', name: 'Unidade Parque', tenantId: 'tenant-a', timeZone: 'America/Cuiaba' })
+    apiScenario.catalogs.patients.push({ ...patientListItems[0], id: 'patient-unit-b', name: 'Paciente Parque', unitIds: ['unit-b'] })
+    const { previewRequests, confirmationRequests } = setupPackageApi()
+    renderWithProviders(
+      <PackageAppointmentDialog
+        session={adminSession}
+        open
+        initialSlot={{ date: '2026-08-13', time: '14:00', unitId: 'unit-a' }}
+      />,
+    )
+
+    await selectOption(user, 'Unidade', 'unit-b')
+    await selectOption(user, 'Paciente', 'patient-unit-b')
+    await selectOption(user, 'Pacote', 'package-unit-b')
+    fireEvent.change(screen.getByLabelText('Data inicial'), { target: { value: '2026-08-14' } })
+    await chooseTime(user, '09:00')
+    await user.click(screen.getByRole('button', { name: /gerar prévia/i }))
+    await screen.findByTestId('package-preview')
+    expect(previewRequests[0]).toMatchObject({ unitId: 'unit-b', patientId: 'patient-unit-b', packageId: 'package-unit-b', startDate: '2026-08-14', time: '09:00', effectiveWeekDays: ['MONDAY', 'WEDNESDAY'] })
+    await user.click(screen.getByRole('button', { name: /confirmar agendamentos/i }))
+    await waitFor(() => expect(confirmationRequests).toHaveLength(1))
+  })
+
+  it('bloqueia prévia e confirmação quando o horário editado passa e recupera após nova hora', async () => {
+    vi.setSystemTime(new Date('2026-08-13T16:30:00.000Z'))
+    const user = userEvent.setup()
+    const { previewRequests, confirmationRequests } = setupPackageApi()
+    renderWithProviders(
+      <PackageAppointmentDialog
+        session={adminSession}
+        open
+        initialSlot={{ date: '2026-08-13', time: '14:00', unitId: 'unit-a' }}
+      />,
+    )
+    await selectOption(user, 'Paciente', 'patient-a')
+    await selectOption(user, 'Pacote', 'package-unit-a')
+    await user.click(screen.getByRole('button', { name: /gerar prévia/i }))
+    await screen.findByTestId('package-preview')
+
+    vi.setSystemTime(new Date('2026-08-13T18:00:00.000Z'))
+    await user.click(screen.getByRole('button', { name: /confirmar agendamentos/i }))
+    expect(confirmationRequests).toHaveLength(0)
+    await waitFor(() => expect(screen.getByRole('button', { name: /gerar prévia/i })).toBeDisabled())
+    expect(screen.queryByTestId('package-preview')).not.toBeInTheDocument()
+    expect(confirmationRequests).toHaveLength(0)
+    expect(previewRequests).toHaveLength(1)
+
+    await chooseTime(user, '16:00')
+    await user.click(screen.getByRole('button', { name: /gerar prévia/i }))
+    await waitFor(() => expect(previewRequests).toHaveLength(2))
   })
 })
