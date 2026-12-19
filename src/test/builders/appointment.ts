@@ -59,6 +59,7 @@ export const units = [
   {
     id: 'unit-a',
     name: 'Unidade Centro',
+    code: '001',
     tenantId: 'tenant-a',
     timeZone: 'America/Cuiaba',
   },

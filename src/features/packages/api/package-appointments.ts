@@ -50,14 +50,14 @@ export const packageAppointmentsApi = baseApi.injectEndpoints({
     }),
     confirmPackageAppointment: builder.mutation<
       PackageAppointmentConfirmation,
-      { data: PackageAppointmentInput; fingerprint?: string }
+      { data: PackageAppointmentInput; fingerprint?: string; idempotencyKey?: string }
     >({
-      query: ({ data, fingerprint }) => ({
+      query: ({ data, fingerprint, idempotencyKey }) => ({
         url: '/api/package-appointments/confirm',
         method: 'POST',
         data,
         headers: {
-          'Idempotency-Key': crypto.randomUUID(),
+          'Idempotency-Key': idempotencyKey ?? crypto.randomUUID(),
           ...(fingerprint ? { 'X-Preview-Fingerprint': fingerprint } : {}),
         },
       }),

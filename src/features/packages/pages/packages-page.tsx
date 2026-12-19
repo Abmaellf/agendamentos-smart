@@ -37,13 +37,14 @@ const PAGE_SIZE = 10
 
 function formFromPackage(item: ServicePackage): PackageFormValues {
   return {
-    name: item.name,
-    description: item.description ?? '',
     unitId: item.unitId,
     serviceId: item.serviceId,
     totalSessions: String(item.totalSessions),
     totalPrice: item.totalPrice,
     weekDays: item.weekDays,
+    allowWeekDayEdit: item.allowWeekDayEdit,
+    replicate: false,
+    replicateToUnitIds: [],
   }
 }
 
@@ -69,6 +70,7 @@ export function PackagesPage() {
   const [modalOpen, setModalOpen] = useState(false)
   const detailReturnFocus = useRef<HTMLElement | null>(null)
   const modalReturnFocus = useRef<HTMLElement | null>(null)
+  const createAttempt = useRef<{ payload: string; key: string } | null>(null)
 
   const packages = useGetServicePackagesQuery(
     { ...filters, page, size: PAGE_SIZE },
@@ -133,6 +135,7 @@ export function PackagesPage() {
   }
 
   function openCreateModal(event: MouseEvent<HTMLButtonElement>) {
+    createAttempt.current = null
     modalReturnFocus.current = event.currentTarget
     setDetailOpen(false)
     setEditingId(null)
@@ -140,6 +143,10 @@ export function PackagesPage() {
   }
 
   function openEditModal(item: ServicePackage, trigger: HTMLElement) {
+    if (typeof item.allowWeekDayEdit !== 'boolean') {
+      toast.error('A política de edição dos dias deste pacote está indisponível. Atualize os dados.')
+      return
+    }
     modalReturnFocus.current = detailOpen
       ? detailReturnFocus.current ?? trigger
       : trigger
@@ -159,6 +166,7 @@ export function PackagesPage() {
   function handleModalOpenChange(open: boolean) {
     setModalOpen(open)
     if (!open) {
+      createAttempt.current = null
       setEditingId(null)
       requestAnimationFrame(() => modalReturnFocus.current?.focus())
     }
@@ -173,8 +181,33 @@ export function PackagesPage() {
         await updatePackage({ id: editingId, data }).unwrap()
         toast.success('Pacote atualizado com sucesso.')
       } else {
-        await createPackage(data).unwrap()
-        toast.success('Pacote criado com sucesso.')
+        const payload = JSON.stringify(data)
+        if (createAttempt.current?.payload !== payload) {
+          createAttempt.current = { payload, key: crypto.randomUUID() }
+        }
+        const result = await createPackage({
+          data,
+          idempotencyKey: createAttempt.current.key,
+        }).unwrap()
+        const copies = result.replicatedPackages ?? []
+        const expectedUnitIds = data.replicateToUnitIds ?? []
+        const confirmedUnitIds = new Set(copies.map((copy) => copy.unitId))
+        if (
+          expectedUnitIds.length > 0 &&
+          (copies.length !== expectedUnitIds.length ||
+            expectedUnitIds.some((id) => !confirmedUnitIds.has(id)))
+        ) {
+          handleModalOpenChange(false)
+          toast.error(
+            'A API não confirmou todas as cópias. Confira a lista antes de tentar novamente.',
+          )
+          return
+        }
+        toast.success(
+          copies.length
+            ? `${copies.length + 1} pacotes criados nas unidades selecionadas.`
+            : 'Pacote criado com sucesso em 1 unidade.',
+        )
       }
 
       handleModalOpenChange(false)
@@ -290,6 +323,7 @@ export function PackagesPage() {
           units={units.data ?? []}
           services={services.data ?? []}
           catalogsLoading={catalogsLoading}
+          catalogsError={units.isError || services.isError}
           isSaving={isSaving}
           detailLoading={Boolean(editingId && detailQuery.isLoading)}
           onOpenChange={handleModalOpenChange}

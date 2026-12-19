@@ -17,6 +17,7 @@ const servicePackage: ServicePackage = {
   totalPrice: '400.00',
   weekDays: ['MONDAY', 'WEDNESDAY'],
   weeklyFrequency: 2,
+  allowWeekDayEdit: true,
   active: true,
 }
 

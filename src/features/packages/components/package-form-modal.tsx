@@ -13,33 +13,34 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
+import type { PackageWeekDay } from '../api/packages'
+import { formatPackageDescription } from '../model/package-description'
 import {
   packageFormSchema,
   packageWeekDays,
   type PackageFormValues,
 } from '../model/package-form-schema'
 
-import type { PackageWeekDay } from '../api/packages'
-
 const weekDayLabels: Record<PackageWeekDay, string> = {
-  SUNDAY: 'Domingo',
   MONDAY: 'Segunda',
   TUESDAY: 'Terça',
   WEDNESDAY: 'Quarta',
   THURSDAY: 'Quinta',
   FRIDAY: 'Sexta',
   SATURDAY: 'Sábado',
+  SUNDAY: 'Domingo',
 }
 
 export function emptyPackageForm(): PackageFormValues {
   return {
-    name: '',
-    description: '',
     unitId: '',
     serviceId: '',
     totalSessions: '10',
     totalPrice: '',
     weekDays: [],
+    allowWeekDayEdit: false,
+    replicate: false,
+    replicateToUnitIds: [],
   }
 }
 
@@ -50,6 +51,7 @@ interface PackageFormModalProps {
   units: UnitOption[]
   services: ServiceOption[]
   catalogsLoading?: boolean
+  catalogsError?: boolean
   isSaving?: boolean
   detailLoading?: boolean
   onOpenChange: (open: boolean) => void
@@ -63,6 +65,7 @@ export function PackageFormModal({
   units,
   services,
   catalogsLoading = false,
+  catalogsError = false,
   isSaving = false,
   detailLoading = false,
   onOpenChange,
@@ -79,6 +82,27 @@ export function PackageFormModal({
     setFieldErrors({})
   }, [initialValues, open])
 
+  const selectedUnit = units.find((unit) => unit.id === form.unitId)
+  const selectedService = services.find((service) => service.id === form.serviceId)
+  const otherUnits = units.filter((unit) => unit.id !== form.unitId)
+  const description = formatPackageDescription({
+    totalSessions: form.totalSessions as string,
+    serviceName: selectedService?.name,
+    weekDays: form.weekDays,
+    unitCode: selectedUnit?.code,
+  })
+  const sessionsTooFew =
+    form.weekDays.length > 0 &&
+    Number(form.totalSessions) < form.weekDays.length
+  const sessionsError = sessionsTooFew
+    ? 'Total de sessões não pode ser menor que a frequência semanal.'
+    : fieldErrors.totalSessions
+  const legacyDays = (['SATURDAY', 'SUNDAY'] as const).filter((day) =>
+    form.weekDays.includes(day),
+  )
+  const policyUnavailable =
+    isEditing && typeof initialValues?.allowWeekDayEdit !== 'boolean'
+
   function toggleDay(day: PackageWeekDay) {
     setForm((current) => ({
       ...current,
@@ -86,27 +110,60 @@ export function PackageFormModal({
         ? current.weekDays.filter((value) => value !== day)
         : [...current.weekDays, day],
     }))
+    setFieldErrors((current) => ({ ...current, weekDays: '' }))
+  }
+
+  function chooseUnit(unitId: string) {
+    setForm((current) => ({
+      ...current,
+      unitId,
+      replicateToUnitIds: current.replicateToUnitIds.filter(
+        (id) => id !== unitId,
+      ),
+    }))
+    setFieldErrors((current) => ({ ...current, unitId: '', replicateToUnitIds: '' }))
+  }
+
+  function toggleDestination(unitId: string) {
+    setForm((current) => ({
+      ...current,
+      replicateToUnitIds: current.replicateToUnitIds.includes(unitId)
+        ? current.replicateToUnitIds.filter((id) => id !== unitId)
+        : [...current.replicateToUnitIds, unitId],
+    }))
+    setFieldErrors((current) => ({ ...current, replicateToUnitIds: '' }))
   }
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const parsed = packageFormSchema.safeParse(form)
+    const errors: Record<string, string> = parsed.success
+      ? {}
+      : Object.fromEntries(
+          Object.entries(parsed.error.flatten().fieldErrors).map(
+            ([field, messages]) => [field, messages?.[0] ?? 'Revise este campo.'],
+          ),
+        )
 
-    if (!parsed.success) {
-      const errors = parsed.error.flatten().fieldErrors
-      setFieldErrors(
-        Object.fromEntries(
-          Object.entries(errors).map(([field, messages]) => [
-            field,
-            messages?.[0] ?? 'Revise este campo.',
-          ]),
-        ),
+    if (form.unitId && !selectedUnit?.code?.trim()) {
+      errors.unitId = 'A unidade selecionada não possui código disponível.'
+    }
+    if (form.replicate) {
+      const invalidDestination = form.replicateToUnitIds.find(
+        (id) => !otherUnits.some((unit) => unit.id === id && unit.code?.trim()),
       )
-      return
+      if (invalidDestination) {
+        errors.replicateToUnitIds =
+          'Uma unidade de destino não possui código disponível ou não está autorizada.'
+      }
     }
 
+    if (!parsed.success || Object.keys(errors).length > 0) {
+      setFieldErrors(errors)
+      return
+    }
     setFieldErrors({})
-    onSubmit(parsed.data)
+    onSubmit(form)
   }
 
   return (
@@ -120,74 +177,57 @@ export function PackageFormModal({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="grid gap-4 md:grid-cols-2">
-          <div>
-            <Label htmlFor="package-name">Nome</Label>
+          <div className="min-w-0 md:col-span-2">
+            <Label htmlFor="package-description">Descrição</Label>
             <Input
-              id="package-name"
-              aria-invalid={Boolean(fieldErrors.name)}
-              value={form.name}
-              onChange={(event) =>
-                setForm((current) => ({ ...current, name: event.target.value }))
-              }
+              id="package-description"
+              readOnly
+              value={description ?? ''}
+              placeholder="Selecione unidade, serviço e dias para gerar a descrição."
+              className="mt-1 w-full min-w-0"
             />
-            {fieldErrors.name ? (
-              <p className="mt-1 text-sm text-destructive">{fieldErrors.name}</p>
+            {description ? (
+              <p className="mt-1 break-words text-sm text-muted-foreground">
+                {description}
+              </p>
             ) : null}
           </div>
 
           <div>
-            <Label htmlFor="package-description">Descrição</Label>
-            <Input
-              id="package-description"
-              value={form.description}
-              onChange={(event) =>
-                setForm((current) => ({
-                  ...current,
-                  description: event.target.value,
-                }))
-              }
-            />
-          </div>
-
-          <label className="text-sm">
-            Unidade
+            <Label htmlFor="package-unit">Unidade</Label>
             <select
+              id="package-unit"
               aria-label="Unidade do pacote"
               aria-invalid={Boolean(fieldErrors.unitId)}
               className="mt-1 h-10 w-full rounded-md border bg-background px-3"
               value={form.unitId}
-              onChange={(event) =>
-                setForm((current) => ({
-                  ...current,
-                  unitId: event.target.value,
-                }))
-              }
-              disabled={catalogsLoading}
+              onChange={(event) => chooseUnit(event.target.value)}
+              disabled={catalogsLoading || isEditing}
             >
               <option value="">Selecione</option>
               {units.map((unit) => (
                 <option key={unit.id} value={unit.id}>
-                  {unit.name}
+                  {unit.name}{unit.code ? ` (${unit.code})` : ''}
                 </option>
               ))}
             </select>
             {fieldErrors.unitId ? (
-              <p className="mt-1 text-sm text-destructive">{fieldErrors.unitId}</p>
+              <p className="mt-1 text-sm text-destructive" role="alert">
+                {fieldErrors.unitId}
+              </p>
             ) : null}
-          </label>
+          </div>
 
-          <label className="text-sm">
-            Serviço
+          <div>
+            <Label htmlFor="package-service">Serviço</Label>
             <select
+              id="package-service"
               aria-label="Serviço do pacote"
               aria-invalid={Boolean(fieldErrors.serviceId)}
               className="mt-1 h-10 w-full rounded-md border bg-background px-3"
               value={form.serviceId}
               onChange={(event) =>
-                setForm((current) => ({
-                  ...current,
-                  serviceId: event.target.value,
-                }))
+                setForm((current) => ({ ...current, serviceId: event.target.value }))
               }
               disabled={catalogsLoading}
             >
@@ -199,30 +239,31 @@ export function PackageFormModal({
               ))}
             </select>
             {fieldErrors.serviceId ? (
-              <p className="mt-1 text-sm text-destructive">
+              <p className="mt-1 text-sm text-destructive" role="alert">
                 {fieldErrors.serviceId}
               </p>
             ) : null}
-          </label>
+          </div>
 
           <div>
             <Label htmlFor="package-sessions">Total de sessões</Label>
             <Input
               id="package-sessions"
-              aria-invalid={Boolean(fieldErrors.totalSessions)}
+              aria-invalid={Boolean(sessionsError)}
               type="number"
               min="1"
               value={form.totalSessions as string}
-              onChange={(event) =>
+              onChange={(event) => {
                 setForm((current) => ({
                   ...current,
                   totalSessions: event.target.value,
                 }))
-              }
+                setFieldErrors((current) => ({ ...current, totalSessions: '' }))
+              }}
             />
-            {fieldErrors.totalSessions ? (
-              <p className="mt-1 text-sm text-destructive">
-                {fieldErrors.totalSessions}
+            {sessionsError ? (
+              <p className="mt-1 text-sm text-destructive" role="alert">
+                {sessionsError}
               </p>
             ) : null}
           </div>
@@ -243,7 +284,7 @@ export function PackageFormModal({
               placeholder="400.00"
             />
             {fieldErrors.totalPrice ? (
-              <p className="mt-1 text-sm text-destructive">
+              <p className="mt-1 text-sm text-destructive" role="alert">
                 {fieldErrors.totalPrice}
               </p>
             ) : null}
@@ -264,25 +305,114 @@ export function PackageFormModal({
                   {weekDayLabels[day]}
                 </label>
               ))}
+              {(['SATURDAY', 'SUNDAY'] as const).map((day) => (
+                <label key={day} className="flex items-center gap-1 text-sm">
+                  <input type="checkbox" checked={form.weekDays.includes(day)} disabled readOnly />
+                  {weekDayLabels[day]}
+                </label>
+              ))}
             </div>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Pacotes disponíveis apenas de segunda a sexta.
+            </p>
+            {legacyDays.map((day) => (
+              <Button
+                key={day}
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mr-2 mt-2"
+                onClick={() => toggleDay(day)}
+              >
+                Remover {weekDayLabels[day]}
+              </Button>
+            ))}
             {fieldErrors.weekDays ? (
-              <p className="mt-1 text-sm text-destructive">
+              <p className="mt-1 text-sm text-destructive" role="alert">
                 {fieldErrors.weekDays}
               </p>
             ) : null}
           </fieldset>
 
+          <label className="flex items-center gap-2 text-sm md:col-span-2">
+            <input
+              type="checkbox"
+              checked={Boolean(form.allowWeekDayEdit)}
+              disabled={policyUnavailable}
+              onChange={(event) =>
+                setForm((current) => ({
+                  ...current,
+                  allowWeekDayEdit: event.target.checked,
+                }))
+              }
+            />
+            Permitir edição dos dias da semana no agendamento
+          </label>
+          {policyUnavailable ? (
+            <p className="text-sm text-destructive md:col-span-2" role="alert">
+              A política de edição dos dias deste pacote está indisponível. Atualize os dados.
+            </p>
+          ) : null}
+
+          {!isEditing ? (
+            <fieldset className="md:col-span-2">
+              <legend className="font-medium">Replicação</legend>
+              <label className="mt-2 flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={form.replicate}
+                  disabled={catalogsLoading || catalogsError || otherUnits.length === 0}
+                  onChange={(event) => {
+                    const checked = event.target.checked
+                    setForm((current) => ({
+                      ...current,
+                      replicate: checked,
+                      replicateToUnitIds: checked ? current.replicateToUnitIds : [],
+                    }))
+                    setFieldErrors((current) => ({ ...current, replicateToUnitIds: '' }))
+                  }}
+                />
+                Replicar para outras unidades
+              </label>
+              {catalogsError ? (
+                <p className="mt-1 text-sm text-destructive" role="alert">
+                  Não foi possível carregar as unidades. Tente novamente.
+                </p>
+              ) : otherUnits.length === 0 && form.unitId ? (
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Não há outra unidade disponível para replicação.
+                </p>
+              ) : null}
+              {form.replicate ? (
+                <div className="mt-2 flex flex-wrap gap-3">
+                  {otherUnits.map((unit) => (
+                    <label key={unit.id} className="flex items-center gap-1 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={form.replicateToUnitIds.includes(unit.id)}
+                        disabled={!unit.code?.trim()}
+                        onChange={() => toggleDestination(unit.id)}
+                      />
+                      {unit.name} ({unit.code || 'código indisponível'})
+                    </label>
+                  ))}
+                </div>
+              ) : null}
+              {fieldErrors.replicateToUnitIds ? (
+                <p className="mt-1 text-sm text-destructive" role="alert">
+                  {fieldErrors.replicateToUnitIds}
+                </p>
+              ) : null}
+            </fieldset>
+          ) : null}
+
           <DialogFooter className="md:col-span-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
-            >
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
               Cancelar
             </Button>
             <Button
               type="submit"
-              disabled={isSaving || detailLoading || catalogsLoading}
+              disabled={isSaving || detailLoading || catalogsLoading || catalogsError || sessionsTooFew || policyUnavailable}
             >
               {isEditing ? 'Salvar alterações' : 'Salvar pacote'}
             </Button>

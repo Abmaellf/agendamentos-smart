@@ -7,6 +7,7 @@ import {
 } from '@/components/data-table'
 
 import type { ServicePackage } from '../api/packages'
+import { packageDisplayDescription } from '../model/package-description'
 
 interface PackageTableProps {
   items: ServicePackage[]
@@ -33,11 +34,11 @@ export function PackageTable({
 }: PackageTableProps) {
   const columns: DataTableColumn<ServicePackage>[] = [
     {
-      id: 'name',
-      label: 'Nome',
+      id: 'description',
+      label: 'Descrição',
       className: 'font-medium',
       headerClassName: 'min-w-[220px]',
-      render: (item) => item.name,
+      render: (item) => <span className="break-words">{packageDisplayDescription(item)}</span>,
     },
     {
       id: 'service',
@@ -132,7 +133,7 @@ export function PackageTable({
       updatingMessage="Atualizando lista de pacotes..."
       emptyTitle="Nenhum pacote encontrado"
       emptyDescription="Ajuste os filtros ou cadastre um novo pacote."
-      getRowLabel={(item) => item.name}
+      getRowLabel={(item) => packageDisplayDescription(item)}
       onRowSelect={onSelect}
       pagination={pagination}
     />

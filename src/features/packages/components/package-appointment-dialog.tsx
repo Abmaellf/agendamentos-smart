@@ -1,11 +1,6 @@
-import { forwardRef, useEffect, useMemo, useState } from 'react'
+import { forwardRef, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import {
-  CalendarDays,
-  Check,
-  ChevronDown,
-  Clock3,
-} from 'lucide-react'
+import { CalendarDays, Check, ChevronDown, Clock3 } from 'lucide-react'
 
 import type { AppointmentSession } from '@/@types/appointment'
 import { FormField } from '@/components/form-field'
@@ -41,6 +36,10 @@ import {
   useGetServicePackagesQuery,
   type PackageWeekDay,
 } from '../api/packages'
+import {
+  businessWeekDays as packageBusinessWeekDays,
+  packageDisplayDescription,
+} from '../model/package-description'
 
 const days: ReadonlyArray<{ value: PackageWeekDay; label: string }> = [
   { value: 'MONDAY', label: 'Segunda' },
@@ -51,9 +50,11 @@ const days: ReadonlyArray<{ value: PackageWeekDay; label: string }> = [
   { value: 'SATURDAY', label: 'Sábado' },
   { value: 'SUNDAY', label: 'Domingo' },
 ]
+const businessWeekDays: ReadonlySet<PackageWeekDay> = new Set(packageBusinessWeekDays)
 
-const timeOptions = Array.from({ length: 14 }, (_, index) =>
-  `${String(7 + index).padStart(2, '0')}:00`,
+const timeOptions = Array.from(
+  { length: 14 },
+  (_, index) => `${String(7 + index).padStart(2, '0')}:00`,
 )
 
 const controlClassName =
@@ -62,15 +63,45 @@ const controlClassName =
 const requiredLabelClassName =
   "after:ml-1 after:text-[#d62839] after:content-['*']"
 
-const pastTimeMessage = 'O horário informado já passou. Escolha uma data e hora futuras.'
+const pastTimeMessage =
+  'O horário informado já passou. Escolha uma data e hora futuras.'
 
-function isPastAppointmentError(error: unknown) {
-  if (!error || typeof error !== 'object' || !('data' in error)) return false
+function appointmentErrorData(error: unknown) {
+  if (!error || typeof error !== 'object' || !('data' in error)) return null
   const data = error.data
-  return Boolean(
-    data && typeof data === 'object' && 'code' in data &&
-    data.code === 'APPOINTMENT_IN_THE_PAST',
+  return data && typeof data === 'object' ? data : null
+}
+
+function appointmentErrorMessage(error: unknown, fallback: string) {
+  const data = appointmentErrorData(error)
+  if (data && 'code' in data) {
+    if (data.code === 'APPOINTMENT_IN_THE_PAST') return pastTimeMessage
+    if (data.code === 'STALE_PACKAGE_PREVIEW') {
+      return 'A prévia está desatualizada. Atualize os dados e gere uma nova prévia.'
+    }
+  }
+  if (data && 'message' in data && typeof data.message === 'string') {
+    return data.message.trim() || fallback
+  }
+  return fallback
+}
+
+function isStalePackagePreviewError(error: unknown) {
+  const data = appointmentErrorData(error)
+  return data && 'code' in data && data.code === 'STALE_PACKAGE_PREVIEW'
+}
+
+function isValidWeekDaySet(weekDays: PackageWeekDay[]) {
+  return (
+    weekDays.length >= 1 &&
+    weekDays.length <= 5 &&
+    new Set(weekDays).size === weekDays.length &&
+    weekDays.every((day) => businessWeekDays.has(day))
   )
+}
+
+function sameWeekDaySet(a: PackageWeekDay[], b: PackageWeekDay[]) {
+  return a.length === b.length && a.every((day) => b.includes(day))
 }
 
 interface PackageTimePickerProps {
@@ -129,7 +160,9 @@ const PackageTimePicker = forwardRef<HTMLButtonElement, PackageTimePickerProps>(
             <p className="text-xs font-semibold uppercase tracking-wide text-[#71877b]">
               Horários disponíveis
             </p>
-            <span className="text-xs text-[#71877b]">Somente horas inteiras</span>
+            <span className="text-xs text-[#71877b]">
+              Somente horas inteiras
+            </span>
           </div>
           <div
             id="package-time-options"
@@ -194,15 +227,20 @@ export function PackageAppointmentDialog({
   const [unitId, setUnitId] = useState(initialSlot?.unitId ?? '')
   const [patientId, setPatientId] = useState('')
   const [packageId, setPackageId] = useState('')
-  const [startDate, setStartDate] = useState(initialSlot?.date ?? defaultDate ?? '')
+  const [startDate, setStartDate] = useState(
+    initialSlot?.date ?? defaultDate ?? '',
+  )
   const [time, setTime] = useState(initialSlot?.time ?? '')
   const [professionalId, setProfessionalId] = useState('')
   const [effectiveWeekDays, setEffectiveWeekDays] = useState<PackageWeekDay[]>(
     [],
   )
-  const [previewRequestKey, setPreviewRequestKey] = useState<string | null>(null)
+  const [previewRequestKey, setPreviewRequestKey] = useState<string | null>(
+    null,
+  )
   const [actionError, setActionError] = useState('')
   const [clockNow, setClockNow] = useState(() => new Date())
+  const confirmationKeys = useRef(new Map<string, string>())
 
   const unitIsReadOnly = session.user.role === 'BASIC'
   const unitsQuery = useGetUnitsQuery(undefined, { skip: !open })
@@ -224,6 +262,22 @@ export function PackageAppointmentDialog({
   )
   const packageItems = packagesQuery.data?.content ?? []
   const selectedPackage = packageItems.find((item) => item.id === packageId)
+  const hasExplicitWeekDayPolicy =
+    typeof selectedPackage?.allowWeekDayEdit === 'boolean'
+  const sourceDaysValid =
+    Boolean(selectedPackage) &&
+    isValidWeekDaySet(selectedPackage?.weekDays ?? []) &&
+    Number.isInteger(selectedPackage?.totalSessions) &&
+    (selectedPackage?.totalSessions ?? 0) >=
+      (selectedPackage?.weekDays.length ?? 0)
+  const effectiveDaysValid =
+    Boolean(selectedPackage) &&
+    hasExplicitWeekDayPolicy &&
+    sourceDaysValid &&
+    isValidWeekDaySet(effectiveWeekDays) &&
+    effectiveWeekDays.length <= (selectedPackage?.totalSessions ?? 0) &&
+    (selectedPackage?.allowWeekDayEdit === true ||
+      sameWeekDaySet(effectiveWeekDays, selectedPackage?.weekDays ?? []))
   const professionalsQuery = useGetProfessionalsQuery(
     selectedPackage?.serviceId ?? '',
     { skip: !open || !selectedPackage },
@@ -257,7 +311,7 @@ export function PackageAppointmentDialog({
     () =>
       availablePackages.map((item) => ({
         id: item.id,
-        label: `${item.name} — ${item.totalSessions} sessões`,
+        label: `${packageDisplayDescription(item)} — ${item.totalSessions} sessões`,
       })),
     [availablePackages],
   )
@@ -302,10 +356,12 @@ export function PackageAppointmentDialog({
     time,
     professionalId: professionalId || null,
     effectiveWeekDays,
+    packageDefinition: selectedPackage ?? null,
   })
   const previewIsCurrent =
     Boolean(previewState.data) &&
     previewRequestKey === currentRequestKey &&
+    effectiveDaysValid &&
     timingValid &&
     previewState.data?.unitId === effectiveUnitId &&
     previewState.data?.patientId === patientId &&
@@ -408,7 +464,7 @@ export function PackageAppointmentDialog({
       !patientId ||
       !startDate ||
       !time ||
-      effectiveWeekDays.length === 0
+      !effectiveDaysValid
     ) {
       return
     }
@@ -437,13 +493,18 @@ export function PackageAppointmentDialog({
       professionalId: professionalId || null,
       effectiveWeekDays,
     }
-    const requestKey = JSON.stringify(request)
+    const requestKey = currentRequestKey
     setPreviewRequestKey(null)
     try {
       await preview(request).unwrap()
       setPreviewRequestKey(requestKey)
     } catch (error) {
-      toast.error(isPastAppointmentError(error) ? pastTimeMessage : 'Não foi possível gerar a prévia.')
+      const message = appointmentErrorMessage(
+        error,
+        'Não foi possível gerar a prévia.',
+      )
+      setActionError(message)
+      toast.error(message)
     }
   }
 
@@ -463,9 +524,19 @@ export function PackageAppointmentDialog({
       setActionError(pastTimeMessage)
       return
     }
-    if (!previewIsCurrent || !previewState.data || confirmState.isLoading) return
+    if (
+      !previewIsCurrent ||
+      !effectiveDaysValid ||
+      !previewState.data ||
+      confirmState.isLoading
+    )
+      return
 
     try {
+      const requestKey = currentRequestKey
+      const idempotencyKey =
+        confirmationKeys.current.get(requestKey) ?? crypto.randomUUID()
+      confirmationKeys.current.set(requestKey, idempotencyKey)
       await confirm({
         data: {
           packageId,
@@ -477,11 +548,22 @@ export function PackageAppointmentDialog({
           effectiveWeekDays,
         },
         fingerprint: previewState.data.fingerprint,
+        idempotencyKey,
       }).unwrap()
+      confirmationKeys.current.delete(requestKey)
       toast.success('Agendamentos do pacote criados.')
       handleOpenChange(false)
     } catch (error) {
-      toast.error(isPastAppointmentError(error) ? pastTimeMessage : 'Não foi possível confirmar o pacote.')
+      if (isStalePackagePreviewError(error)) {
+        resetPreview()
+        void packagesQuery.refetch()
+      }
+      const message = appointmentErrorMessage(
+        error,
+        'Não foi possível confirmar o pacote.',
+      )
+      setActionError(message)
+      toast.error(message)
     }
   }
 
@@ -501,7 +583,7 @@ export function PackageAppointmentDialog({
     !packageId ||
     !startDate ||
     !time ||
-    effectiveWeekDays.length === 0 ||
+    !effectiveDaysValid ||
     !timingValid ||
     isLoading ||
     catalogsError ||
@@ -538,7 +620,8 @@ export function PackageAppointmentDialog({
               </DialogTitle>
               <DialogDescription className="mt-2 max-w-2xl leading-relaxed text-[#718196]">
                 Este fluxo usa os mesmos dados de horário do agendamento manual.
-                Os dias podem ser ajustados apenas para esta contratação.
+                Quando o pacote permitir, os dias podem ser ajustados apenas
+                para esta contratação.
               </DialogDescription>
             </div>
           </DialogHeader>
@@ -572,7 +655,9 @@ export function PackageAppointmentDialog({
                 options={patientOptions}
                 loading={patientsQuery.isLoading}
                 placeholder={
-                  hasUnit ? 'Selecione o paciente' : 'Selecione a unidade primeiro'
+                  hasUnit
+                    ? 'Selecione o paciente'
+                    : 'Selecione a unidade primeiro'
                 }
                 searchPlaceholder="Buscar paciente"
                 emptyLabel="Nenhum paciente disponível para esta unidade."
@@ -588,7 +673,9 @@ export function PackageAppointmentDialog({
                 options={packageOptions}
                 loading={packagesQuery.isLoading}
                 placeholder={
-                  hasUnit ? 'Selecione o pacote' : 'Selecione a unidade primeiro'
+                  hasUnit
+                    ? 'Selecione o pacote'
+                    : 'Selecione a unidade primeiro'
                 }
                 searchPlaceholder="Buscar pacote"
                 emptyLabel="Nenhum pacote disponível para esta unidade."
@@ -625,7 +712,10 @@ export function PackageAppointmentDialog({
               />
             </FormField>
 
-            <FormField label="Profissional (opcional)" className="sm:col-span-2">
+            <FormField
+              label="Profissional (opcional)"
+              className="sm:col-span-2"
+            >
               <SearchableSelect
                 options={professionalOptions}
                 loading={professionalsQuery.isLoading}
@@ -653,18 +743,31 @@ export function PackageAppointmentDialog({
           ) : null}
 
           {initialUnitUnavailable ? (
-            <p role="alert" className="rounded-lg bg-[#fff1f1] px-3 py-2 text-sm text-[#a61b2b]">
+            <p
+              role="alert"
+              className="rounded-lg bg-[#fff1f1] px-3 py-2 text-sm text-[#a61b2b]"
+            >
               A unidade da agenda não está disponível para este fluxo.
             </p>
           ) : null}
 
-          {initialSlot && timingCanBeEvaluated && startDate && time && !timingValid ? (
-            <p role="alert" className="rounded-lg bg-[#fff1f1] px-3 py-2 text-sm text-[#a61b2b]">
+          {initialSlot &&
+          timingCanBeEvaluated &&
+          startDate &&
+          time &&
+          !timingValid ? (
+            <p
+              role="alert"
+              className="rounded-lg bg-[#fff1f1] px-3 py-2 text-sm text-[#a61b2b]"
+            >
               O horário informado já passou. Escolha uma data e hora futuras.
             </p>
           ) : null}
           {actionError && timingValid ? (
-            <p role="alert" className="rounded-lg bg-[#fff1f1] px-3 py-2 text-sm text-[#a61b2b]">
+            <p
+              role="alert"
+              className="rounded-lg bg-[#fff1f1] px-3 py-2 text-sm text-[#a61b2b]"
+            >
               {actionError}
             </p>
           ) : null}
@@ -678,6 +781,43 @@ export function PackageAppointmentDialog({
           {hasUnit && packagesQuery.isSuccess && packageOptions.length === 0 ? (
             <p className="text-sm text-[#718196]">
               Nenhum pacote disponível para esta unidade.
+            </p>
+          ) : null}
+
+          {selectedPackage && !hasExplicitWeekDayPolicy ? (
+            <div className="rounded-lg bg-[#fff1f1] px-3 py-2 text-sm text-[#a61b2b]">
+              <p role="alert">
+                A política de edição dos dias deste pacote está indisponível.
+                Atualize os dados antes de gerar a prévia.
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => void packagesQuery.refetch()}
+              >
+                Atualizar pacotes
+              </Button>
+            </div>
+          ) : null}
+
+          {selectedPackage && !sourceDaysValid ? (
+            <p
+              role="alert"
+              className="rounded-lg bg-[#fff1f1] px-3 py-2 text-sm text-[#a61b2b]"
+            >
+              Este pacote contém dias ou frequência incompatíveis com as regras
+              atuais. Solicite uma nova definição válida.
+            </p>
+          ) : null}
+
+          {selectedPackage &&
+          sourceDaysValid &&
+          effectiveWeekDays.length > selectedPackage.totalSessions ? (
+            <p
+              role="alert"
+              className="rounded-lg bg-[#fff1f1] px-3 py-2 text-sm text-[#a61b2b]"
+            >
+              Total de sessões não pode ser menor que a frequência semanal.
             </p>
           ) : null}
 
@@ -700,6 +840,13 @@ export function PackageAppointmentDialog({
                     type="checkbox"
                     className="size-4 accent-[#078f58]"
                     checked={effectiveWeekDays.includes(day.value)}
+                    disabled={
+                      !selectedPackage ||
+                      !sourceDaysValid ||
+                      !hasExplicitWeekDayPolicy ||
+                      !selectedPackage.allowWeekDayEdit ||
+                      !businessWeekDays.has(day.value)
+                    }
                     onChange={(event) => {
                       setEffectiveWeekDays((current) =>
                         event.target.checked
@@ -713,6 +860,16 @@ export function PackageAppointmentDialog({
                 </label>
               ))}
             </div>
+            {selectedPackage &&
+            hasExplicitWeekDayPolicy &&
+            !selectedPackage.allowWeekDayEdit ? (
+              <p className="text-sm text-[#718196]">
+                Os dias da semana são fixos neste pacote.
+              </p>
+            ) : null}
+            <p className="text-sm text-[#718196]">
+              Pacotes disponíveis apenas de segunda a sexta.
+            </p>
           </fieldset>
 
           {isLoading ? (

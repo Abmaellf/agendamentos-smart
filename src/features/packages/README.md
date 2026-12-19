@@ -3,7 +3,9 @@
 ## Objetivo
 
 Permitir que administradores mantenham as definições comerciais de pacotes por
-unidade: serviço, sessões, valor total, dias da semana e situação.
+unidade: serviço, sessões, valor total, dias úteis, política de edição dos dias
+no agendamento e situação. Na criação, a definição pode ser replicada para
+outras unidades autorizadas.
 
 ## Fluxo atual
 
@@ -13,11 +15,42 @@ paginação em um container responsivo amplo, detalhe em modal, criação/ediç�
 modal e ativação/desativação. As mutations invalidam a tag RTK Query `ServicePackage`,
 mantendo a lista atualizada.
 
-Os dias aceitos são `SUNDAY` a `SATURDAY`; a frequência exibida vem do backend
-e é derivada do conjunto de dias. O valor é enviado como decimal textual no
-formato `0.00`. A interface melhora a experiência de preenchimento, mas o
-servidor é a autoridade para papel ADMIN, clínica, unidade, serviço, preço e
-imutabilidade.
+Novas definições aceitam apenas `MONDAY` a `FRIDAY`, sem repetição. A frequência
+é a quantidade de dias selecionados e não pode superar o total de sessões. O
+valor é enviado como decimal textual no formato `0.00`. O campo `Descrição` é
+somente leitura e mostra uma prévia de
+`<SESSÕES>-<SERVIÇO>-<FREQUÊNCIA>-<DIAS ABREVIADOS>-<CÓDIGO DA UNIDADE>`, por
+exemplo `10-FISIOTERAPIA-2-SEG E SEX-001`. O código vem do catálogo de unidades;
+sem ele, o formulário informa o problema e impede salvar. O frontend não envia
+nome ou descrição livres: a API deve gerar e devolver a descrição persistida.
+
+O checkbox `Permitir edição dos dias da semana no agendamento` inicia
+desmarcado. Quando marcado, permite escolher outros dias úteis ao contratar o
+pacote; quando desmarcado, os dias configurados ficam fixos. A política é
+enviada como `allowWeekDayEdit` e reapresentada no detalhe e na edição. A
+resposta da API deve trazer a política explicitamente, inclusive para pacotes
+antigos, cuja ausência histórica equivale a permissão. Se o campo faltar na
+resposta, a gestão informa que a política está indisponível e impede editar sem
+presumir seu valor.
+
+Na criação, `Replicar para outras unidades` mostra apenas destinos do catálogo
+autorizado, exclui a origem e exige ao menos um destino marcado. Destinos sem
+código ficam desabilitados. Desmarcar a opção limpa a seleção; mudar a origem
+retira essa unidade dos destinos. O formulário envia os IDs selecionados em
+`replicateToUnitIds` e uma chave `Idempotency-Key` para o `POST`. Em caso de erro,
+o formulário e a chave são preservados para tentar novamente com os mesmos
+dados. A API deve validar autorização, gerar a descrição de cada cópia com o
+código do destino e persistir o conjunto de modo atômico e idempotente. A
+replicação não aparece na edição.
+Se a resposta de sucesso não confirmar exatamente os destinos solicitados,
+a interface informa a divergência e orienta conferir a lista antes de tentar
+novamente, pois uma gravação parcial ou uma API incompatível não pode ser
+descartada pelo navegador.
+
+Pacotes antigos continuam consultáveis com nome e descrição históricos. Dias
+de sábado ou domingo já gravados aparecem na edição, mas só podem ser removidos
+por uma ação explícita; o formulário não aceita salvá-los nas novas regras.
+Correções em pacotes já utilizados dependem da regra de imutabilidade da API.
 
 ## Contratos
 
@@ -25,7 +58,7 @@ imutabilidade.
 | ---------------- | ----------------------------------------- |
 | Listar e filtrar | `GET /api/service-packages`               |
 | Detalhar         | `GET /api/service-packages/{id}`          |
-| Criar            | `POST /api/service-packages`              |
+| Criar            | `POST /api/service-packages` com `Idempotency-Key` |
 | Editar           | `PATCH /api/service-packages/{id}`        |
 | Alterar situação | `PATCH /api/service-packages/{id}/status` |
 
@@ -56,7 +89,7 @@ A apresentação foi dividida em componentes da própria feature:
 - `PackageFormModal`: criação e edição no mesmo formulário modal.
 
 `PackageTable` usa `ConfigurableDataTable` de `src/components`, configurando
-as colunas `Nome`, `Serviço`, `Unidade`, `Sessões`, `Frequência`, `Valor`,
+as colunas `Descrição`, `Serviço`, `Unidade`, `Sessões`, `Frequência`, `Valor`,
 `Situação` e `Ações`. O componente comum fornece estrutura, estados,
 seleção, overflow e paginação sem consultar API ou carregar regras de pacote;
 filtros, detalhe, formulário e mutations continuam específicos da feature.
@@ -73,11 +106,15 @@ com unidade, paciente, pacote, data inicial e horário manual. Para `ADMIN`, a
 unidade é escolhida entre as unidades autorizadas da clínica; para `BASIC`, ela
 é fixada em `activeUnitId` da sessão. Pacientes e pacotes só são consultados
 depois que a unidade efetiva estiver definida e são filtrados por ela. Os dias
-do pacote são pré-preenchidos, mas podem ser ajustados apenas para a
-contratação. A prévia chama `POST /api/package-appointments/preview` sem
+do pacote são pré-preenchidos e só podem ser ajustados na contratação se
+`allowWeekDayEdit` permitir. Sábado e domingo não ficam disponíveis para novas
+contratações. A prévia chama `POST /api/package-appointments/preview` sem
 reservar sessões e envia `unitId`; a confirmação chama
 `POST /api/package-appointments/confirm` com `unitId`, fingerprint e
 `Idempotency-Key`.
+Para repetir uma confirmação após resposta perdida ou prévia stale, o diálogo
+mantém a mesma chave para o mesmo conjunto de dados e cria outra quando os
+dados mudam.
 
 Uma célula livre e futura da agenda também abre esse mesmo
 `PackageAppointmentDialog`. Nesse caso, `Data inicial`, `Horário` e `Unidade`
@@ -119,11 +156,12 @@ O cadastro administrativo não seleciona paciente nem cria agendamentos. A
 contratação é iniciada pelo topbar e não altera a definição administrativa do
 pacote.
 
-## Verificação desta implementação
+## Integração e verificação
 
-Em 2026-11-14 foram aprovados `npm run lint` e os testes Vitest da página,
-schema, topbar e sidebar (24 cenários). `npm run build` alcança a checagem dos
-arquivos desta feature sem erro próprio, mas permanece bloqueado por três
-fixtures legadas incompatíveis com o tipo atual de `Appointment` em
-`CardDay/index.tsx` e `legacy-calendar-components.test.tsx`. Esses arquivos
-não foram modificados por esta feature.
+Os testes locais da gestão cobrem prévia da descrição, validação de sessões e
+dias, replicação seletiva, chave de idempotência no reenvio, falta de código da
+unidade e correção explícita de pacote legado. Eles usam respostas simuladas.
+A API irmã ainda precisa fornecer `code` no catálogo de unidades,
+`allowWeekDayEdit` explícito nas consultas e os contratos de geração da
+descrição e replicação no cadastro. Até essa integração, o cadastro com unidade
+sem código disponível fica bloqueado pela interface.
