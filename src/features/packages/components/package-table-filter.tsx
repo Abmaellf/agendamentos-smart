@@ -51,9 +51,9 @@ export function PackageTableFilter({
       className="grid gap-3 rounded-xl border bg-white p-4 lg:grid-cols-5"
     >
       <label className="text-sm">
-        Nome
+        Descrição
         <Input
-          aria-label="Nome"
+          aria-label="Descrição"
           value={draft.name ?? ''}
           onChange={(event) =>
             setDraft((current) => ({

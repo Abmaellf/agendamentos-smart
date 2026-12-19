@@ -21,6 +21,7 @@ export interface UnitOption {
   name: string
   tenantId: string
   timeZone: string
+  code?: string | null
 }
 
 export interface ServiceOption {

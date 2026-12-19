@@ -1,0 +1,1349 @@
+diff --git a/openspec/changes/padronizar-pacotes-e-replicacao-por-unidade/.openspec.yaml b/openspec/changes/padronizar-pacotes-e-replicacao-por-unidade/.openspec.yaml
+new file mode 100644
+index 0000000..1b21147
+--- /dev/null
++++ b/openspec/changes/padronizar-pacotes-e-replicacao-por-unidade/.openspec.yaml
+@@ -0,0 +1,2 @@
++schema: spec-driven
++created: 2026-12-19
+diff --git a/openspec/changes/padronizar-pacotes-e-replicacao-por-unidade/design.md b/openspec/changes/padronizar-pacotes-e-replicacao-por-unidade/design.md
+new file mode 100644
+index 0000000..850e055
+--- /dev/null
++++ b/openspec/changes/padronizar-pacotes-e-replicacao-por-unidade/design.md
+@@ -0,0 +1,9 @@
++# Design
++
++## Persistência
++
++V002 atribui códigos às unidades legadas em ordem UUID por clínica, pois `CLINIC_UNIT` não possui data de criação. Gatilho PostgreSQL com lock transacional por clínica aloca códigos posteriores, de largura mínima três. Os códigos existentes nunca são renumerados. Pacotes legados recebem política verdadeira; novos recebem falsa por padrão. Contratos guardam snapshot sem converter registros históricos. Tabela própria persiste resultado de criação idempotente.
++
++## Serviços
++
++A API ignora nome/descrição livres enviados por clientes antigos. Validação e formatação canônicas ficam no serviço de pacote. Criação com destinos bloqueia a linha da clínica, valida todos os destinos e registra resultado atômico. Prévia e confirmação usam a mesma política e fingerprint inclui condições da definição. Consultas históricas não exigem nova elegibilidade.
+diff --git a/openspec/changes/padronizar-pacotes-e-replicacao-por-unidade/proposal.md b/openspec/changes/padronizar-pacotes-e-replicacao-por-unidade/proposal.md
+new file mode 100644
+index 0000000..d459d69
+--- /dev/null
++++ b/openspec/changes/padronizar-pacotes-e-replicacao-por-unidade/proposal.md
+@@ -0,0 +1,28 @@
++# Proposal
++
++## Why
++
++O cadastro atual aceita nome livre, fim de semana e frequência incompatível com sessões. Também não há política persistida de edição de dias, código estável de unidade nem replicação idempotente.
++
++## What Changes
++
++- Gerar descrição e alias do pacote a partir de sessões, serviço, dias e código sequencial da unidade.
++- Validar dias úteis, frequência e política de edição no cadastro e na contratação.
++- Replicar criação para unidades da mesma clínica com transação e idempotência.
++- Preservar histórico e tornar pacote contratado imutável.
++
++## Capabilities
++
++### New Capabilities
++
++- `service-package-management`: definição, identificação, política e replicação de pacotes.
++- `package-appointment-contracts`: elegibilidade, prévia, confirmação e snapshot do contrato.
++
++### Modified Capabilities
++
++- `clinic-structure`: código sequencial estável das unidades.
++- `clinic-catalog`: apresentação do código no catálogo autorizado.
++
++## Impact
++
++Migration PostgreSQL/Flyway, entidades, DTOs e serviços de unidade, pacote e contrato. O fluxo de criação de FILIAL permanece fora do escopo; o gatilho do banco codifica futuras inserções. Nenhuma migration é executada em dados compartilhados nesta preparação.
+diff --git a/openspec/changes/padronizar-pacotes-e-replicacao-por-unidade/specs/clinic-catalog/spec.md b/openspec/changes/padronizar-pacotes-e-replicacao-por-unidade/specs/clinic-catalog/spec.md
+new file mode 100644
+index 0000000..36a41c1
+--- /dev/null
++++ b/openspec/changes/padronizar-pacotes-e-replicacao-por-unidade/specs/clinic-catalog/spec.md
+@@ -0,0 +1,10 @@
++## ADDED Requirements
++
++### Requirement: Catálogo expõe código de unidade autorizado
++
++`GET /api/units` MUST retornar `code` para as unidades que o principal pode consultar.
++
++#### Scenario: Usuário de uma unidade
++
++- **WHEN** usuário comum consulta o catálogo
++- **THEN** recebe somente sua unidade e seu código
+diff --git a/openspec/changes/padronizar-pacotes-e-replicacao-por-unidade/specs/clinic-structure/spec.md b/openspec/changes/padronizar-pacotes-e-replicacao-por-unidade/specs/clinic-structure/spec.md
+new file mode 100644
+index 0000000..2248468
+--- /dev/null
++++ b/openspec/changes/padronizar-pacotes-e-replicacao-por-unidade/specs/clinic-structure/spec.md
+@@ -0,0 +1,15 @@
++## ADDED Requirements
++
++### Requirement: Código sequencial estável por clínica
++
++Cada unidade MUST receber código textual exclusivo da clínica, iniciado em `001`, com largura mínima de três dígitos e sem renumeração. Unidades legadas MUST ser ordenadas por ID porque não há data de criação persistida. Inserções concorrentes MUST produzir códigos únicos e sequenciais.
++
++#### Scenario: MATRIZ inicial
++
++- **WHEN** uma nova clínica é cadastrada
++- **THEN** a MATRIZ recebe código `001`
++
++#### Scenario: Mais de 999 unidades
++
++- **WHEN** a clínica receber a milésima unidade
++- **THEN** o código será `1000`
+diff --git a/openspec/changes/padronizar-pacotes-e-replicacao-por-unidade/specs/package-appointment-contracts/spec.md b/openspec/changes/padronizar-pacotes-e-replicacao-por-unidade/specs/package-appointment-contracts/spec.md
+new file mode 100644
+index 0000000..ca2f904
+--- /dev/null
++++ b/openspec/changes/padronizar-pacotes-e-replicacao-por-unidade/specs/package-appointment-contracts/spec.md
+@@ -0,0 +1,29 @@
++## ADDED Requirements
++
++### Requirement: Dias efetivos respeitam política e elegibilidade
++
++Prévia e confirmação MUST rejeitar pacote inativo, legado com fim de semana ou sessões insuficientes. Dias efetivos MUST ser úteis, distintos e não exceder sessões. Se `allowWeekDayEdit=false`, dias efetivos MUST ser o mesmo conjunto da definição, independente de ordem.
++
++#### Scenario: Dias bloqueados alterados
++
++- **WHEN** a requisição muda dias de um pacote bloqueado
++- **THEN** prévia e confirmação recusam sem persistência
++
++#### Scenario: Legado inválido
++
++- **WHEN** a prévia referencia pacote histórico com domingo
++- **THEN** a API recusa novo contrato, preservando histórico
++
++### Requirement: Confirmação mantém snapshot e integridade
++
++A confirmação MUST persistir descrição, dias originais, política e dias efetivos, vincular todos os atendimentos ao contrato e invalidar fingerprint após mudança da definição. Reenvio idêntico MUST devolver o contrato e IDs originais sem duplicar.
++
++#### Scenario: Prévia antiga
++
++- **WHEN** a definição muda após prévia
++- **THEN** confirmação retorna `STALE_PACKAGE_PREVIEW` sem gravar contrato
++
++#### Scenario: Reenvio
++
++- **WHEN** mesma chave e requisição são reenviadas
++- **THEN** os mesmos IDs de contrato e atendimentos são devolvidos
+diff --git a/openspec/changes/padronizar-pacotes-e-replicacao-por-unidade/specs/service-package-management/spec.md b/openspec/changes/padronizar-pacotes-e-replicacao-por-unidade/specs/service-package-management/spec.md
+new file mode 100644
+index 0000000..9edc4b4
+--- /dev/null
++++ b/openspec/changes/padronizar-pacotes-e-replicacao-por-unidade/specs/service-package-management/spec.md
+@@ -0,0 +1,47 @@
++## ADDED Requirements
++
++### Requirement: Identificação canônica e dias úteis
++
++Ao criar ou editar, a API MUST derivar `description` e `name` de sessões, nome do serviço em maiúsculas, frequência, abreviações de dias ordenadas e código da unidade. Pacotes novos MUST ter entre um e cinco dias úteis distintos, e sessões MUST ser ao menos a frequência. Cinco dias MUST usar `SEG A SEX`. Fim de semana MUST ser recusado.
++
++#### Scenario: Dois dias
++
++- **WHEN** Fisioterapia tem dez sessões na segunda e sexta da unidade 001
++- **THEN** descrição e nome serão `10-FISIOTERAPIA-2-SEG E SEX-001`
++
++#### Scenario: Cinco dias
++
++- **WHEN** os cinco dias úteis são selecionados
++- **THEN** a descrição inclui `5-SEG A SEX`
++
++### Requirement: Política de edição de dias
++
++Novos pacotes MUST iniciar com `allowWeekDayEdit=false` se omitido. Pacotes legados MUST preservar política efetiva verdadeira. Edição omitindo política MUST preservar valor existente. A resposta MUST expor a política.
++
++#### Scenario: Omissão em novo pacote
++
++- **WHEN** administrador cria pacote sem política
++- **THEN** a edição dos dias fica bloqueada
++
++### Requirement: Replicação transacional e idempotente
++
++POST MUST aceitar destinos únicos, distintos da origem e pertencentes à clínica. Origem e cópias MUST ter condições iguais, identidade específica da unidade, e gravar atomicamente. Com replicação, `Idempotency-Key` MUST identificar autor, clínica e payload; reenvio idêntico MUST devolver os mesmos IDs, e reuso diferente MUST dar conflito.
++
++#### Scenario: Duas unidades
++
++- **WHEN** administrador seleciona duas unidades destino válidas
++- **THEN** a resposta inclui dois `replicatedPackages` e três definições independentes são gravadas
++
++#### Scenario: Destino externo
++
++- **WHEN** destino não pertence à clínica
++- **THEN** a operação inteira é recusada sem revelar seus dados
++
++### Requirement: Histórico usado permanece imutável
++
++Pacote com contrato ou atendimento vinculado MUST rejeitar alteração e status com `PACKAGE_IMMUTABLE`; legados inválidos permanecem consultáveis e inelegíveis para novas contratações.
++
++#### Scenario: Contrato existente
++
++- **WHEN** administrador altera um pacote contratado
++- **THEN** a API retorna `PACKAGE_IMMUTABLE`
+diff --git a/openspec/changes/padronizar-pacotes-e-replicacao-por-unidade/tasks.md b/openspec/changes/padronizar-pacotes-e-replicacao-por-unidade/tasks.md
+new file mode 100644
+index 0000000..59141aa
+--- /dev/null
++++ b/openspec/changes/padronizar-pacotes-e-replicacao-por-unidade/tasks.md
+@@ -0,0 +1,7 @@
++# Tasks
++
++- [ ] 1. Criar migration versionada e modelos/DTOs de código de unidade, política, snapshot e idempotência; verificar isolamento e backfill em PostgreSQL descartável.
++- [ ] 2. Gerar descrição canônica, validar dias úteis/sessões e recusar edição de pacote usado; testar regras e documentar.
++- [ ] 3. Replicar atomicamente para unidades autorizadas com `Idempotency-Key` e payload hash; testar retry, conflito e rollback.
++- [ ] 4. Aplicar política/elegibilidade em prévia e confirmação, proteger fingerprint e vincular atendimentos ao contrato; testar histórico, stale e idempotência.
++- [ ] 5. Executar testes relevantes e `openspec validate padronizar-pacotes-e-replicacao-por-unidade --strict`; registrar bloqueios reais.
+diff --git a/src/main/java/com/agendamento/smart/controller/packageappointment/README.md b/src/main/java/com/agendamento/smart/controller/packageappointment/README.md
+index 4ab1ecf..e437f5c 100644
+--- a/src/main/java/com/agendamento/smart/controller/packageappointment/README.md
++++ b/src/main/java/com/agendamento/smart/controller/packageappointment/README.md
+@@ -9,3 +9,16 @@ Todos os endpoints usam a clínica e o escopo de unidades do principal autentica
+ O corpo de preview e confirmação exige `unitId`. Para `USER`, a unidade deve ser a unidade associada à sessão. Para `ADMIN`, deve ser uma unidade da própria clínica. O pacote precisa estar ativo nessa unidade e o paciente precisa estar vinculado a ela; incompatibilidades retornam `TENANT_RESOURCE_NOT_FOUND` sem persistência parcial.
+ 
+ O `unitId` também integra o fingerprint retornado pela prévia, evitando que uma confirmação reutilize uma prévia de outra unidade.
++
++Pacotes elegíveis precisam estar ativos, conter somente dias úteis e ter
++sessões suficientes. Prévia e confirmação validam novamente clínica, unidade,
++paciente, política e dias efetivos. Com `allowWeekDayEdit=false`, o conjunto de
++dias efetivos deve coincidir com o configurado; quando `true`, pode conter
++outros dias úteis, sem exceder o total de sessões.
++
++A confirmação exige `Idempotency-Key` e `X-Preview-Fingerprint`. A chave é
++vinculada à pessoa usuária e ao conteúdo da solicitação; uma repetição idêntica
++retorna o mesmo contrato, enquanto reuso incompatível retorna conflito. A
++confirmação bloqueia a definição do pacote, compara novamente a prévia e grava
++contrato, snapshot e sessões numa única transação. O snapshot conserva
++descrição, política, dias configurados e efetivos e datas.
+diff --git a/src/main/java/com/agendamento/smart/controller/servicepackage/README.md b/src/main/java/com/agendamento/smart/controller/servicepackage/README.md
+index 35eeb03..4b5c787 100644
+--- a/src/main/java/com/agendamento/smart/controller/servicepackage/README.md
++++ b/src/main/java/com/agendamento/smart/controller/servicepackage/README.md
+@@ -9,3 +9,15 @@ A clínica é sempre derivada do principal autenticado. A leitura do catálogo 
+ - `PATCH /api/service-packages/{id}/status` ativa ou desativa sem remoção física (`ROLE_ADMIN`).
+ 
+ Não há `DELETE`. Em uma definição com futuros vínculos de agendamento, a SPEC 02 fará o serviço devolver `PACKAGE_IMMUTABLE` (409) para edição e situação.
++
++O `GET` também retorna `unitCode` e `allowWeekDayEdit`. Para `USER`, lista
++somente pacotes ativos e elegíveis: dias úteis não vazios e distintos, com
++sessões suficientes. Pacote legado inválido continua consultável pelo catálogo
++administrativo e não pode ser contratado.
++
++A resposta do `POST` mantém os campos de origem e inclui `replicatedPackages`.
++O corpo aceita `allowWeekDayEdit` e `replicateToUnitIds`; destinos só são aceitos
++na criação. Uma chave `Idempotency-Key` associa o usuário, clínica e conteúdo
++canônico. Reenvio igual devolve os mesmos IDs; reuso com outro conteúdo retorna
++`PACKAGE_IDEMPOTENCY_CONFLICT` (409). Destinos inválidos são recusados antes
++de gravar e a transação reverte qualquer falha parcial.
+diff --git a/src/main/java/com/agendamento/smart/controller/servicepackage/ServicePackageController.java b/src/main/java/com/agendamento/smart/controller/servicepackage/ServicePackageController.java
+index 1da2630..405bdc6 100644
+--- a/src/main/java/com/agendamento/smart/controller/servicepackage/ServicePackageController.java
++++ b/src/main/java/com/agendamento/smart/controller/servicepackage/ServicePackageController.java
+@@ -24,8 +24,9 @@ public class ServicePackageController {
+ 
+     @PostMapping
+     @PreAuthorize("hasRole('ADMIN')")
+-    public ResponseEntity<ServicePackageResponse> create(@AuthenticationPrincipal User user, @Valid @RequestBody ServicePackageRequest request) {
+-        return ResponseEntity.status(HttpStatus.CREATED).body(service.create(user, request));
++    public ResponseEntity<ServicePackageResponse> create(@AuthenticationPrincipal User user, @Valid @RequestBody ServicePackageRequest request,
++            @RequestHeader(value = "Idempotency-Key", required = false) String key) {
++        return ResponseEntity.status(HttpStatus.CREATED).body(service.create(user, request, key));
+     }
+ 
+     @GetMapping
+diff --git a/src/main/java/com/agendamento/smart/dtos/catalog/UnitOptionResponse.java b/src/main/java/com/agendamento/smart/dtos/catalog/UnitOptionResponse.java
+index c2bf76a..273b1d9 100644
+--- a/src/main/java/com/agendamento/smart/dtos/catalog/UnitOptionResponse.java
++++ b/src/main/java/com/agendamento/smart/dtos/catalog/UnitOptionResponse.java
+@@ -2,5 +2,5 @@ package com.agendamento.smart.dtos.catalog;
+ 
+ import java.util.UUID;
+ 
+-public record UnitOptionResponse(UUID id, String name, UUID tenantId, String timeZone) {
++public record UnitOptionResponse(UUID id, String name, UUID tenantId, String timeZone, String code) {
+ }
+diff --git a/src/main/java/com/agendamento/smart/dtos/packageappointment/PackageAppointmentRequest.java b/src/main/java/com/agendamento/smart/dtos/packageappointment/PackageAppointmentRequest.java
+index 76b490d..59cdee9 100644
+--- a/src/main/java/com/agendamento/smart/dtos/packageappointment/PackageAppointmentRequest.java
++++ b/src/main/java/com/agendamento/smart/dtos/packageappointment/PackageAppointmentRequest.java
+@@ -6,6 +6,7 @@ import jakarta.validation.constraints.NotNull;
+ import java.time.LocalDate;
+ import java.time.LocalTime;
+ import java.util.Set;
++import java.util.List;
+ import java.util.UUID;
+ 
+ public record PackageAppointmentRequest(
+@@ -15,4 +16,10 @@ public record PackageAppointmentRequest(
+         @NotNull LocalDate startDate,
+         @NotNull LocalTime time,
+         UUID professionalId,
+-        @NotEmpty Set<PackageWeekDay> effectiveWeekDays) {}
++        @NotEmpty List<PackageWeekDay> effectiveWeekDays) {
++    public PackageAppointmentRequest(UUID packageId, UUID patientId, UUID unitId, LocalDate startDate,
++            LocalTime time, UUID professionalId, Set<PackageWeekDay> effectiveWeekDays) {
++        this(packageId, patientId, unitId, startDate, time, professionalId,
++                effectiveWeekDays == null ? null : List.copyOf(effectiveWeekDays));
++    }
++}
+diff --git a/src/main/java/com/agendamento/smart/dtos/servicepackage/ServicePackageRequest.java b/src/main/java/com/agendamento/smart/dtos/servicepackage/ServicePackageRequest.java
+index 9c353c0..7ace654 100644
+--- a/src/main/java/com/agendamento/smart/dtos/servicepackage/ServicePackageRequest.java
++++ b/src/main/java/com/agendamento/smart/dtos/servicepackage/ServicePackageRequest.java
+@@ -4,4 +4,13 @@ import jakarta.validation.constraints.*;
+ import java.math.BigDecimal;
+ import java.util.List;
+ import java.util.UUID;
+-public record ServicePackageRequest(@NotBlank String name, String description, @NotNull UUID unitId, @NotNull UUID serviceId, @NotNull @Positive Integer totalSessions, @NotNull @DecimalMin(value = "0.00") BigDecimal totalPrice, @NotEmpty List<PackageWeekDay> weekDays, @NotNull Boolean active) {}
++public record ServicePackageRequest(String name, String description, @NotNull UUID unitId,
++        @NotNull UUID serviceId, @NotNull @Positive Integer totalSessions,
++        @NotNull @DecimalMin(value = "0.00") BigDecimal totalPrice,
++        @NotEmpty List<PackageWeekDay> weekDays, @NotNull Boolean active,
++        Boolean allowWeekDayEdit, List<UUID> replicateToUnitIds) {
++    public ServicePackageRequest(String name, String description, UUID unitId, UUID serviceId,
++            Integer totalSessions, BigDecimal totalPrice, List<PackageWeekDay> weekDays, Boolean active) {
++        this(name, description, unitId, serviceId, totalSessions, totalPrice, weekDays, active, null, null);
++    }
++}
+diff --git a/src/main/java/com/agendamento/smart/dtos/servicepackage/ServicePackageResponse.java b/src/main/java/com/agendamento/smart/dtos/servicepackage/ServicePackageResponse.java
+index 9a1c40d..cd84d80 100644
+--- a/src/main/java/com/agendamento/smart/dtos/servicepackage/ServicePackageResponse.java
++++ b/src/main/java/com/agendamento/smart/dtos/servicepackage/ServicePackageResponse.java
+@@ -3,4 +3,10 @@ import com.agendamento.smart.model.servicepackage.PackageWeekDay;
+ import java.time.Instant;
+ import java.util.List;
+ import java.util.UUID;
+-public record ServicePackageResponse(UUID id, UUID unitId, String unitName, UUID serviceId, String serviceName, String name, String description, Integer totalSessions, String totalPrice, List<PackageWeekDay> weekDays, Integer weeklyFrequency, boolean active, UUID createdBy, Instant createdAt, Instant updatedAt) {}
++public record ServicePackageResponse(UUID id, UUID unitId, String unitName, UUID serviceId, String serviceName,
++        String name, String description, Integer totalSessions, String totalPrice,
++        List<PackageWeekDay> weekDays, Integer weeklyFrequency, boolean active, UUID createdBy,
++        Instant createdAt, Instant updatedAt, String unitCode, boolean allowWeekDayEdit,
++        List<ReplicatedPackageResponse> replicatedPackages) {
++    public record ReplicatedPackageResponse(UUID id, UUID unitId, String unitCode, String description) {}
++}
+diff --git a/src/main/java/com/agendamento/smart/model/packageappointment/PackageAppointmentContract.java b/src/main/java/com/agendamento/smart/model/packageappointment/PackageAppointmentContract.java
+index eb0e825..765b801 100644
+--- a/src/main/java/com/agendamento/smart/model/packageappointment/PackageAppointmentContract.java
++++ b/src/main/java/com/agendamento/smart/model/packageappointment/PackageAppointmentContract.java
+@@ -36,6 +36,13 @@ public class PackageAppointmentContract {
+     @Column(name = "effective_first_date", nullable = false) private LocalDate effectiveFirstDate;
+     @Column(name = "effective_last_date", nullable = false) private LocalDate effectiveLastDate;
+     @Column(name = "idempotency_key", nullable = false, length = 120) private String idempotencyKey;
++    @Column(name = "source_description", length = 2000) private String sourceDescription;
++    @Column(name = "source_allow_week_day_edit") private Boolean sourceAllowWeekDayEdit;
++    @Column(name = "preview_fingerprint", length = 64) private String previewFingerprint;
++    @Column(name = "request_hash", length = 64) private String requestHash;
++    @Column(name = "preview_json") private String previewJson;
++    @ElementCollection(fetch = FetchType.EAGER) @CollectionTable(name = "PACKAGE_CONTRACT_CONFIGURED_WEEK_DAY", joinColumns = @JoinColumn(name = "contract_id")) @Enumerated(EnumType.STRING) @Column(name = "week_day", nullable = false)
++    private Set<PackageWeekDay> configuredWeekDays = new LinkedHashSet<>();
+     @ElementCollection(fetch = FetchType.EAGER) @CollectionTable(name = "PACKAGE_CONTRACT_WEEK_DAY", joinColumns = @JoinColumn(name = "contract_id")) @Enumerated(EnumType.STRING) @Column(name = "week_day", nullable = false) private Set<PackageWeekDay> effectiveWeekDays = new LinkedHashSet<>();
+     @Column(name = "created_at", nullable = false) private Instant createdAt = Instant.now();
+ }
+diff --git a/src/main/java/com/agendamento/smart/model/servicepackage/README.md b/src/main/java/com/agendamento/smart/model/servicepackage/README.md
+index 1e7a290..a24730e 100644
+--- a/src/main/java/com/agendamento/smart/model/servicepackage/README.md
++++ b/src/main/java/com/agendamento/smart/model/servicepackage/README.md
+@@ -5,3 +5,23 @@
+ `PackageWeekDay` é o conjunto de dias permitido pela definição. A frequência semanal não é configurada separadamente: é derivada da quantidade de dias distintos. A coleção persiste em `SERVICE_PACKAGE_WEEK_DAY`, cuja chave primária impede repetição.
+ 
+ Nesta SPEC não há profissional, paciente, contrato nem agendamento associado ao pacote. Esses vínculos pertencem à SPEC 02.
++
++## Identificação e política
++
++`ClinicUnit.code` é texto sequencial por clínica, com largura mínima de três
++dígitos (`001`, `002`, ...; `1000` após `999`). A migration preenche unidades
++existentes por UUID porque a tabela não guarda data de criação; o trigger
++PostgreSQL aloca novos códigos com lock transacional por clínica e restrição
++de unicidade. Um código já atribuído não é renumerado.
++
++Novas definições aceitam de um a cinco dias úteis, sem repetição, e exigem
++`totalSessions >= weekDays.size()`. O servidor gera `name` e `description` com
++a composição `<sessões>-<serviço em maiúsculas>-<frequência>-<dias>-<código>`;
++Nome e descrição recebidos do cliente são ignorados. `allowWeekDayEdit` inicia
++`false`; a migration define `true` nos pacotes anteriores. A edição mantém a
++unidade original, e pacotes contratados são imutáveis.
++
++Na criação, `replicateToUnitIds` seleciona destinos distintos da origem na
++mesma clínica. A API grava a origem, cópias independentes e resultado da chave
++`Idempotency-Key` numa transação. Cada cópia usa o código da unidade de
++destino; edições futuras não sincronizam cópias.
+diff --git a/src/main/java/com/agendamento/smart/model/servicepackage/ServicePackageDefinition.java b/src/main/java/com/agendamento/smart/model/servicepackage/ServicePackageDefinition.java
+index cf477e7..ed725bd 100644
+--- a/src/main/java/com/agendamento/smart/model/servicepackage/ServicePackageDefinition.java
++++ b/src/main/java/com/agendamento/smart/model/servicepackage/ServicePackageDefinition.java
+@@ -29,6 +29,7 @@ public class ServicePackageDefinition {
+     @Column(name = "total_sessions", nullable = false) private Integer totalSessions;
+     @Column(name = "total_price", nullable = false, precision = 10, scale = 2) private BigDecimal totalPrice;
+     @Column(nullable = false) private boolean active = true;
++    @Column(name = "allow_week_day_edit", nullable = false) private boolean allowWeekDayEdit;
+     @ElementCollection(fetch = FetchType.EAGER) @CollectionTable(name = "SERVICE_PACKAGE_WEEK_DAY", joinColumns = @JoinColumn(name = "service_package_id")) @Enumerated(EnumType.STRING) @Column(name = "week_day", nullable = false)
+     private Set<PackageWeekDay> weekDays = new LinkedHashSet<>();
+     @CreationTimestamp @Column(name = "created_at", nullable = false, updatable = false) private Instant createdAt;
+diff --git a/src/main/java/com/agendamento/smart/model/unit/ClinicUnit.java b/src/main/java/com/agendamento/smart/model/unit/ClinicUnit.java
+index afee3a0..41ce950 100644
+--- a/src/main/java/com/agendamento/smart/model/unit/ClinicUnit.java
++++ b/src/main/java/com/agendamento/smart/model/unit/ClinicUnit.java
+@@ -38,6 +38,9 @@ public class ClinicUnit {
+     @Column(nullable = false)
+     private String name;
+ 
++    @Column(name = "code", nullable = false, length = 32, insertable = false, updatable = false)
++    private String code;
++
+     @Column(name = "time_zone", nullable = false)
+     private String timeZone;
+ 
+diff --git a/src/main/java/com/agendamento/smart/repository/AppointmentRepository.java b/src/main/java/com/agendamento/smart/repository/AppointmentRepository.java
+index 531eb56..d2868cc 100644
+--- a/src/main/java/com/agendamento/smart/repository/AppointmentRepository.java
++++ b/src/main/java/com/agendamento/smart/repository/AppointmentRepository.java
+@@ -36,6 +36,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, UUID>
+ 
+     Optional<Appointment> findByClinicIdAndIdempotencyKey(UUID clinicId, String idempotencyKey);
+ 
++    List<Appointment> findAllByPackageContractIdOrderByStartsAtAsc(UUID packageContractId);
++
+     List<Appointment> findAllByClinicIdAndStartsAtIsNotNull(UUID clinicId);
+ 
+     long countByStatusAndStartsAtLessThanEqual(AppointmentStatus status, Instant cutoff);
+diff --git a/src/main/java/com/agendamento/smart/repository/PackageAppointmentContractRepository.java b/src/main/java/com/agendamento/smart/repository/PackageAppointmentContractRepository.java
+index b2d4961..59112c4 100644
+--- a/src/main/java/com/agendamento/smart/repository/PackageAppointmentContractRepository.java
++++ b/src/main/java/com/agendamento/smart/repository/PackageAppointmentContractRepository.java
+@@ -9,4 +9,5 @@ public interface PackageAppointmentContractRepository extends JpaRepository<Pack
+     Optional<PackageAppointmentContract> findByClinicIdAndIdempotencyKey(UUID clinicId, String idempotencyKey);
+     Optional<PackageAppointmentContract> findByIdAndClinicId(UUID id, UUID clinicId);
+     long countByClinicIdAndServiceId(UUID clinicId, UUID serviceId);
++    boolean existsByPackageDefinitionId(UUID packageDefinitionId);
+ }
+diff --git a/src/main/java/com/agendamento/smart/repository/ServicePackageRepository.java b/src/main/java/com/agendamento/smart/repository/ServicePackageRepository.java
+index 2a620d5..1bcd6e3 100644
+--- a/src/main/java/com/agendamento/smart/repository/ServicePackageRepository.java
++++ b/src/main/java/com/agendamento/smart/repository/ServicePackageRepository.java
+@@ -4,6 +4,8 @@ import com.agendamento.smart.model.servicepackage.ServicePackageDefinition;
+ import org.springframework.data.jpa.repository.JpaRepository;
+ import org.springframework.data.domain.Page;
+ import org.springframework.data.domain.Pageable;
++import org.springframework.data.jpa.repository.Lock;
++import jakarta.persistence.LockModeType;
+ import org.springframework.data.jpa.repository.Query;
+ import org.springframework.data.repository.query.Param;
+ import java.util.Optional;
+@@ -28,7 +30,34 @@ public interface ServicePackageRepository extends JpaRepository<ServicePackageDe
+             @Param("name") String name,
+             Pageable pageable);
+ 
++    @Query("""
++            select item from ServicePackageDefinition item
++            where item.clinic.id = :clinicId
++              and item.unit.id = :unitId
++              and item.active = true
++              and (:serviceId is null or item.service.id = :serviceId)
++              and (:totalSessions is null or item.totalSessions = :totalSessions)
++              and (coalesce(:name, '') = '' or lower(item.name) like lower(concat('%', coalesce(:name, ''), '%')))
++              and size(item.weekDays) > 0
++              and item.totalSessions >= size(item.weekDays)
++              and :saturday not member of item.weekDays
++              and :sunday not member of item.weekDays
++            """)
++    Page<ServicePackageDefinition> findEligiblePageForUnit(
++            @Param("clinicId") UUID clinicId,
++            @Param("unitId") UUID unitId,
++            @Param("serviceId") UUID serviceId,
++            @Param("totalSessions") Integer totalSessions,
++            @Param("name") String name,
++            @Param("saturday") com.agendamento.smart.model.servicepackage.PackageWeekDay saturday,
++            @Param("sunday") com.agendamento.smart.model.servicepackage.PackageWeekDay sunday,
++            Pageable pageable);
++
+     long countByClinicIdAndServiceId(UUID clinicId, UUID serviceId);
+ 
+     Optional<ServicePackageDefinition> findByIdAndClinicId(UUID id, UUID clinicId);
++
++    @Lock(LockModeType.PESSIMISTIC_WRITE)
++    @Query("select item from ServicePackageDefinition item where item.id = :id and item.clinic.id = :clinicId")
++    Optional<ServicePackageDefinition> findByIdAndClinicIdForUpdate(@Param("id") UUID id, @Param("clinicId") UUID clinicId);
+ }
+diff --git a/src/main/java/com/agendamento/smart/service/CatalogService.java b/src/main/java/com/agendamento/smart/service/CatalogService.java
+index 1bd3528..dc6a4f4 100644
+--- a/src/main/java/com/agendamento/smart/service/CatalogService.java
++++ b/src/main/java/com/agendamento/smart/service/CatalogService.java
+@@ -63,7 +63,7 @@ public class CatalogService {
+     public List<UnitOptionResponse> units(User user) {
+         return unitScopeService.allowedUnits(user).stream()
+                 .map(unit -> new UnitOptionResponse(
+-                        unit.getId(), unit.getName(), unit.getTenantId(), unit.getTimeZone()))
++                        unit.getId(), unit.getName(), unit.getTenantId(), unit.getTimeZone(), unit.getCode()))
+                 .toList();
+     }
+ 
+diff --git a/src/main/java/com/agendamento/smart/service/ClinicOnboardingService.java b/src/main/java/com/agendamento/smart/service/ClinicOnboardingService.java
+index eb80e75..531d8b9 100644
+--- a/src/main/java/com/agendamento/smart/service/ClinicOnboardingService.java
++++ b/src/main/java/com/agendamento/smart/service/ClinicOnboardingService.java
+@@ -61,6 +61,7 @@ public class ClinicOnboardingService {
+         matrix.setClinic(clinic);
+         matrix.setTenantId(clinic.getId());
+         matrix.setName(request.matrix().name().trim());
++        matrix.setCode("001");
+         matrix.setTimeZone(request.matrix().timeZone().trim());
+         matrix.setStatus(StatusUnit.ATIVO);
+         matrix.setType(TypeUnit.MATRIZ);
+diff --git a/src/main/java/com/agendamento/smart/service/ServicePackageService.java b/src/main/java/com/agendamento/smart/service/ServicePackageService.java
+index 8158d43..5db641b 100644
+--- a/src/main/java/com/agendamento/smart/service/ServicePackageService.java
++++ b/src/main/java/com/agendamento/smart/service/ServicePackageService.java
+@@ -4,6 +4,7 @@ import com.agendamento.smart.controller.exception.DomainException;
+ import com.agendamento.smart.dtos.PageResponseDTO;
+ import com.agendamento.smart.dtos.servicepackage.ServicePackageRequest;
+ import com.agendamento.smart.dtos.servicepackage.ServicePackageResponse;
++import com.agendamento.smart.dtos.servicepackage.ServicePackageResponse.ReplicatedPackageResponse;
+ import com.agendamento.smart.model.serviceoffering.ServiceOffering;
+ import com.agendamento.smart.model.servicepackage.PackageWeekDay;
+ import com.agendamento.smart.model.servicepackage.ServicePackageDefinition;
+@@ -11,19 +12,33 @@ import com.agendamento.smart.model.unit.ClinicUnit;
+ import com.agendamento.smart.model.user.User;
+ import com.agendamento.smart.model.user.UserRole;
+ import com.agendamento.smart.repository.ServiceOfferingRepository;
++import com.agendamento.smart.repository.ClinicRepository;
+ import com.agendamento.smart.repository.ServicePackageRepository;
+ import com.agendamento.smart.repository.UnitRepository;
+ import lombok.RequiredArgsConstructor;
++import com.fasterxml.jackson.core.JsonProcessingException;
++import com.fasterxml.jackson.databind.ObjectMapper;
+ import org.springframework.data.domain.Page;
+ import org.springframework.data.domain.PageRequest;
+ import org.springframework.data.domain.Sort;
+ import org.springframework.http.HttpStatus;
++import org.springframework.jdbc.core.JdbcTemplate;
+ import org.springframework.stereotype.Service;
+ import org.springframework.transaction.annotation.Transactional;
+ 
+ import java.math.RoundingMode;
++import java.nio.charset.StandardCharsets;
++import java.security.MessageDigest;
++import java.security.NoSuchAlgorithmException;
++import java.util.ArrayList;
++import java.util.Comparator;
++import java.util.HashSet;
++import java.util.HexFormat;
+ import java.util.LinkedHashSet;
+ import java.util.List;
++import java.util.Locale;
++import java.util.Map;
++import java.util.Set;
+ import java.util.UUID;
+ 
+ @Service
+@@ -34,15 +49,62 @@ public class ServicePackageService {
+     private final ServiceOfferingRepository serviceRepository;
+     private final ServicePackageUsageService usageService;
+     private final UnitScopeService unitScopeService;
++    private final ClinicRepository clinicRepository;
++    private final JdbcTemplate jdbc;
++    private final ObjectMapper objectMapper;
+ 
+     @Transactional
+     public ServicePackageResponse create(User user, ServicePackageRequest request) {
+         requireAdmin(user);
++        return create(user, request, null, destinations(user, request));
++    }
++
++    @Transactional
++    public ServicePackageResponse create(User user, ServicePackageRequest request, String key) {
++        requireAdmin(user);
++        return create(user, request, key, destinations(user, request));
++    }
++
++    private ServicePackageResponse create(User user, ServicePackageRequest request, String key, List<ClinicUnit> targets) {
++        validateDays(request);
++        String hash = null;
++        if (!targets.isEmpty()) {
++            if (key == null || key.isBlank() || key.length() > 120) {
++                throw new DomainException("IDEMPOTENCY_KEY_REQUIRED", "Idempotency-Key válido é obrigatório para replicação.", HttpStatus.BAD_REQUEST);
++            }
++            clinicRepository.findByIdForUpdate(user.getClinic().getId()).orElseThrow(this::packageNotFound);
++            hash = payloadHash(request);
++            List<Map<String, Object>> rows = jdbc.queryForList(
++                    "SELECT created_by, payload_hash, result_json FROM SERVICE_PACKAGE_CREATE_REQUEST WHERE clinic_id=? AND idempotency_key=?",
++                    user.getClinic().getId(), key);
++            if (!rows.isEmpty()) {
++                Map<String, Object> previous = rows.getFirst();
++                if (!previous.get("created_by").equals(user.getId()) || !previous.get("payload_hash").equals(hash)) {
++                    throw new DomainException("PACKAGE_IDEMPOTENCY_CONFLICT", "A chave já foi utilizada com outra criação.", HttpStatus.CONFLICT);
++                }
++                return readResult((String) previous.get("result_json"));
++            }
++        }
+         ServicePackageDefinition definition = new ServicePackageDefinition();
+         definition.setClinic(user.getClinic());
+         definition.setCreatedBy(user);
+-        apply(definition, user, request);
+-        return toResponse(packageRepository.saveAndFlush(definition));
++        apply(definition, user, request, null, true);
++        ServicePackageResponse source = toResponse(packageRepository.saveAndFlush(definition));
++        List<ReplicatedPackageResponse> copies = new ArrayList<>();
++        for (ClinicUnit target : targets) {
++            ServicePackageDefinition copy = new ServicePackageDefinition();
++            copy.setClinic(user.getClinic());
++            copy.setCreatedBy(user);
++            apply(copy, user, request, target, true);
++            copy = packageRepository.saveAndFlush(copy);
++            copies.add(new ReplicatedPackageResponse(copy.getId(), target.getId(), target.getCode(), copy.getDescription()));
++        }
++        ServicePackageResponse result = withCopies(source, copies);
++        if (hash != null) {
++            jdbc.update("INSERT INTO SERVICE_PACKAGE_CREATE_REQUEST (clinic_id,idempotency_key,created_by,payload_hash,result_json) VALUES (?,?,?,?,?)",
++                    user.getClinic().getId(), key, user.getId(), hash, writeResult(result));
++        }
++        return result;
+     }
+ 
+     @Transactional(readOnly = true)
+@@ -61,9 +123,13 @@ public class ServicePackageService {
+                     .orElseThrow(this::packageNotFound);
+         }
+         String normalizedName = name == null || name.isBlank() ? null : name.trim();
+-        Page<ServicePackageDefinition> packages = packageRepository.findPageByClinicIdAndFilters(
+-                user.getClinic().getId(), unitId, serviceId, active, totalSessions, normalizedName,
+-                PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "name")));
++        PageRequest pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "name"));
++        Page<ServicePackageDefinition> packages = user.getRole() == UserRole.ADMIN
++                ? packageRepository.findPageByClinicIdAndFilters(user.getClinic().getId(), unitId,
++                    serviceId, active, totalSessions, normalizedName, pageable)
++                : packageRepository.findEligiblePageForUnit(user.getClinic().getId(), unitId,
++                    serviceId, totalSessions, normalizedName, PackageWeekDay.SATURDAY,
++                    PackageWeekDay.SUNDAY, pageable);
+         return PageResponseDTO.from(packages.map(this::toResponse));
+     }
+ 
+@@ -85,9 +151,15 @@ public class ServicePackageService {
+     @Transactional
+     public ServicePackageResponse update(User user, UUID id, ServicePackageRequest request) {
+         requireAdmin(user);
++        if (request.replicateToUnitIds() != null && !request.replicateToUnitIds().isEmpty()) {
++            throw validation("Replicação é permitida somente na criação.");
++        }
+         ServicePackageDefinition definition = findDefinition(user, id);
+         requireMutable(definition);
+-        apply(definition, user, request);
++        if (!definition.getUnit().getId().equals(request.unitId())) {
++            throw validation("A unidade de um pacote existente não pode ser alterada.");
++        }
++        apply(definition, user, request, null, false);
+         return toResponse(packageRepository.saveAndFlush(definition));
+     }
+ 
+@@ -100,25 +172,27 @@ public class ServicePackageService {
+         return toResponse(packageRepository.saveAndFlush(definition));
+     }
+ 
+-    private void apply(ServicePackageDefinition definition, User user, ServicePackageRequest request) {
+-        LinkedHashSet<PackageWeekDay> days = new LinkedHashSet<>(request.weekDays());
+-        if (days.size() != request.weekDays().size()) {
+-            throw new DomainException("PACKAGE_VALIDATION_ERROR", "Os dias da semana não podem se repetir.", HttpStatus.BAD_REQUEST);
+-        }
++    private void apply(ServicePackageDefinition definition, User user, ServicePackageRequest request,
++            ClinicUnit target, boolean creating) {
++        List<PackageWeekDay> days = validateDays(request);
+         UUID clinicId = user.getClinic().getId();
+-        ClinicUnit unit = unitRepository.findByIdAndClinicId(request.unitId(), clinicId)
+-                .orElseThrow(this::packageNotFound);
++        ClinicUnit unit = target == null ? unitRepository.findByIdAndClinicId(request.unitId(), clinicId)
++                .orElseThrow(this::packageNotFound) : target;
+         ServiceOffering service = serviceRepository.findByIdAndClinicId(request.serviceId(), clinicId)
+                 .orElseThrow(this::packageNotFound);
++        String identity = canonicalDescription(request.totalSessions(), service.getName(), days, unit.getCode());
+         definition.setTenantId(unit.getTenantId());
+         definition.setUnit(unit);
+         definition.setService(service);
+-        definition.setName(request.name().trim());
+-        definition.setDescription(normalizeDescription(request.description()));
++        definition.setName(identity);
++        definition.setDescription(identity);
+         definition.setTotalSessions(request.totalSessions());
+         definition.setTotalPrice(request.totalPrice().setScale(2, RoundingMode.HALF_UP));
+-        definition.setWeekDays(days);
++        definition.setWeekDays(new LinkedHashSet<>(days));
+         definition.setActive(request.active());
++        if (creating || request.allowWeekDayEdit() != null) {
++            definition.setAllowWeekDayEdit(Boolean.TRUE.equals(request.allowWeekDayEdit()));
++        }
+     }
+ 
+     private ServicePackageDefinition findDefinition(User user, UUID id) {
+@@ -142,8 +216,89 @@ public class ServicePackageService {
+         return new DomainException("PACKAGE_NOT_FOUND", "Pacote, unidade ou serviço não encontrado no escopo autorizado.", HttpStatus.NOT_FOUND);
+     }
+ 
+-    private String normalizeDescription(String value) {
+-        return value == null || value.isBlank() ? null : value.trim();
++    private List<PackageWeekDay> validateDays(ServicePackageRequest request) {
++        if (request.weekDays() == null || request.weekDays().isEmpty()
++                || request.weekDays().stream().anyMatch(day -> day == null)) {
++            throw validation("Selecione ao menos um dia útil.");
++        }
++        Set<PackageWeekDay> unique = new HashSet<>(request.weekDays());
++        if (unique.size() != request.weekDays().size()) {
++            throw validation("Os dias da semana não podem se repetir.");
++        }
++        if (unique.contains(PackageWeekDay.SATURDAY) || unique.contains(PackageWeekDay.SUNDAY)) {
++            throw validation("Pacotes não podem incluir sábado ou domingo.");
++        }
++        if (request.totalSessions() == null || request.totalSessions() < unique.size()) {
++            throw validation("Total de sessões não pode ser menor que a frequência.");
++        }
++        return unique.stream().sorted().toList();
++    }
++
++    private String canonicalDescription(int sessions, String serviceName, List<PackageWeekDay> days, String code) {
++        if (code == null || !code.matches("[0-9]{3,}") || serviceName == null || serviceName.isBlank()) {
++            throw validation("Serviço ou código da unidade inválido.");
++        }
++        String[] abbreviations = {"SEG", "TER", "QUA", "QUI", "SEX"};
++        List<String> labels = days.stream().map(day -> abbreviations[day.ordinal()]).toList();
++        String summary;
++        if (labels.size() == 5) {
++            summary = "SEG A SEX";
++        } else if (labels.size() == 1) {
++            summary = labels.getFirst();
++        } else {
++            summary = String.join(", ", labels.subList(0, labels.size() - 1)) + " E " + labels.getLast();
++        }
++        String result = sessions + "-" + serviceName.trim().toUpperCase(Locale.forLanguageTag("pt-BR"))
++                + "-" + days.size() + "-" + summary + "-" + code;
++        if (result.length() > 255) throw validation("A descrição gerada excede 255 caracteres.");
++        return result;
++    }
++
++    private List<ClinicUnit> destinations(User user, ServicePackageRequest request) {
++        List<UUID> ids = request.replicateToUnitIds();
++        if (ids == null || ids.isEmpty()) return List.of();
++        if (ids.stream().anyMatch(id -> id == null) || ids.contains(request.unitId()) || new HashSet<>(ids).size() != ids.size()) {
++            throw validation("Unidades de destino devem ser únicas e diferentes da origem.");
++        }
++        List<ClinicUnit> units = unitRepository.findAllByClinicIdAndIdIn(user.getClinic().getId(), ids);
++        if (units.size() != ids.size()) throw DomainException.tenantResourceNotFound();
++        return units.stream().sorted(Comparator.comparing(ClinicUnit::getCode)).toList();
++    }
++
++    private String payloadHash(ServicePackageRequest request) {
++        String canonical = request.unitId() + "|" + request.serviceId() + "|" + request.totalSessions()
++                + "|" + request.totalPrice().setScale(2, RoundingMode.HALF_UP).toPlainString()
++                + "|" + validateDays(request) + "|" + request.active() + "|"
++                + Boolean.TRUE.equals(request.allowWeekDayEdit()) + "|"
++                + request.replicateToUnitIds().stream().sorted().toList();
++        try {
++            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
++                    .digest(canonical.getBytes(StandardCharsets.UTF_8)));
++        } catch (NoSuchAlgorithmException exception) {
++            throw new IllegalStateException(exception);
++        }
++    }
++
++    private String writeResult(ServicePackageResponse result) {
++        try { return objectMapper.writeValueAsString(result); }
++        catch (JsonProcessingException exception) { throw new IllegalStateException(exception); }
++    }
++
++    private ServicePackageResponse readResult(String json) {
++        try { return objectMapper.readValue(json, ServicePackageResponse.class); }
++        catch (JsonProcessingException exception) { throw new IllegalStateException(exception); }
++    }
++
++    private ServicePackageResponse withCopies(ServicePackageResponse source, List<ReplicatedPackageResponse> copies) {
++        return new ServicePackageResponse(source.id(), source.unitId(), source.unitName(), source.serviceId(),
++                source.serviceName(), source.name(), source.description(), source.totalSessions(),
++                source.totalPrice(), source.weekDays(), source.weeklyFrequency(), source.active(),
++                source.createdBy(), source.createdAt(), source.updatedAt(), source.unitCode(),
++                source.allowWeekDayEdit(), copies);
++    }
++
++    private DomainException validation(String message) {
++        return new DomainException("PACKAGE_VALIDATION_ERROR", message, HttpStatus.BAD_REQUEST);
+     }
+ 
+     private ServicePackageResponse toResponse(ServicePackageDefinition definition) {
+@@ -151,6 +306,8 @@ public class ServicePackageService {
+         return new ServicePackageResponse(definition.getId(), definition.getUnit().getId(), definition.getUnit().getName(),
+                 definition.getService().getId(), definition.getService().getName(), definition.getName(), definition.getDescription(),
+                 definition.getTotalSessions(), definition.getTotalPrice().setScale(2, RoundingMode.HALF_UP).toPlainString(),
+-                days, days.size(), definition.isActive(), definition.getCreatedBy().getId(), definition.getCreatedAt(), definition.getUpdatedAt());
++                days, days.size(), definition.isActive(), definition.getCreatedBy().getId(), definition.getCreatedAt(),
++                definition.getUpdatedAt(), definition.getUnit().getCode(), definition.isAllowWeekDayEdit(), List.of());
+     }
++
+ }
+diff --git a/src/main/java/com/agendamento/smart/service/ServicePackageUsageService.java b/src/main/java/com/agendamento/smart/service/ServicePackageUsageService.java
+index af7e8e6..878c065 100644
+--- a/src/main/java/com/agendamento/smart/service/ServicePackageUsageService.java
++++ b/src/main/java/com/agendamento/smart/service/ServicePackageUsageService.java
+@@ -1,13 +1,17 @@
+ package com.agendamento.smart.service;
+ 
+ import org.springframework.stereotype.Service;
++import lombok.RequiredArgsConstructor;
++import com.agendamento.smart.repository.PackageAppointmentContractRepository;
+ 
+ import java.util.UUID;
+ 
+ @Service
++@RequiredArgsConstructor
+ public class ServicePackageUsageService {
+-    /** A SPEC 02 substituirá esta fronteira por consulta ao vínculo de agendamento de pacote. */
++    private final PackageAppointmentContractRepository contracts;
++
+     public boolean hasPackageAppointments(UUID servicePackageId) {
+-        return false;
++        return contracts.existsByPackageDefinitionId(servicePackageId);
+     }
+ }
+diff --git a/src/main/java/com/agendamento/smart/service/packageappointment/PackageAppointmentService.java b/src/main/java/com/agendamento/smart/service/packageappointment/PackageAppointmentService.java
+index b777638..554eac8 100644
+--- a/src/main/java/com/agendamento/smart/service/packageappointment/PackageAppointmentService.java
++++ b/src/main/java/com/agendamento/smart/service/packageappointment/PackageAppointmentService.java
+@@ -9,11 +9,15 @@ import com.agendamento.smart.model.servicepackage.PackageWeekDay;
+ import com.agendamento.smart.model.servicepackage.ServicePackageDefinition;
+ import com.agendamento.smart.model.user.User;
+ import com.agendamento.smart.repository.PackageAppointmentContractRepository;
++import com.agendamento.smart.repository.AppointmentRepository;
++import com.agendamento.smart.repository.ClinicRepository;
+ import com.agendamento.smart.repository.ServicePackageRepository;
+ import com.agendamento.smart.repository.PatientRepository;
+ import com.agendamento.smart.service.appointment.AppointmentService;
+ import com.agendamento.smart.service.UnitScopeService;
+ import lombok.RequiredArgsConstructor;
++import com.fasterxml.jackson.core.JsonProcessingException;
++import com.fasterxml.jackson.databind.ObjectMapper;
+ import org.springframework.http.HttpStatus;
+ import org.springframework.stereotype.Service;
+ import org.springframework.transaction.annotation.Transactional;
+@@ -31,12 +35,16 @@ public class PackageAppointmentService {
+     private final AppointmentService appointmentService;
+     private final PatientRepository patientRepository;
+     private final UnitScopeService unitScopeService;
++    private final AppointmentRepository appointmentRepository;
++    private final ClinicRepository clinicRepository;
++    private final ObjectMapper objectMapper;
+ 
+     @Transactional(readOnly = true)
+     public PackageAppointmentPreviewResponse preview(PackageAppointmentRequest request, User user) {
+         requireUnitScope(user, request.unitId());
+         ServicePackageDefinition definition = findPackage(request.packageId(), request.unitId(), user);
+         validatePatient(request.patientId(), definition, request.unitId());
++        validateEffectiveDays(definition, request);
+         List<PackageAppointmentSession> sessions = sessions(definition, request);
+         return response(definition, request, sessions);
+     }
+@@ -46,18 +54,35 @@ public class PackageAppointmentService {
+         if (key == null || key.isBlank()) throw new DomainException("IDEMPOTENCY_KEY_REQUIRED", "Idempotency-Key é obrigatório.", HttpStatus.BAD_REQUEST);
+         UUID clinicId = user.getClinic().getId();
+         var existing = contractRepository.findByClinicIdAndIdempotencyKey(clinicId, key);
+-        if (existing.isPresent()) return new PackageAppointmentConfirmationResponse(existing.get().getId(), List.of(), preview(request, user));
++        if (existing.isPresent()) return replay(existing.get(), request, user);
++        if (fingerprint == null || fingerprint.isBlank()) {
++            throw new DomainException("PREVIEW_FINGERPRINT_REQUIRED", "A prévia é obrigatória para confirmar o pacote.", HttpStatus.BAD_REQUEST);
++        }
++        clinicRepository.findByIdForUpdate(clinicId).orElseThrow(DomainException::tenantResourceNotFound);
++        existing = contractRepository.findByClinicIdAndIdempotencyKey(clinicId, key);
++        if (existing.isPresent()) return replay(existing.get(), request, user);
++        packageRepository.findByIdAndClinicIdForUpdate(request.packageId(), clinicId)
++                .orElseThrow(DomainException::tenantResourceNotFound);
+         PackageAppointmentPreviewResponse preview = preview(request, user);
+-        if (fingerprint != null && !fingerprint.equals(preview.fingerprint())) throw new DomainException("STALE_PACKAGE_PREVIEW", "A prévia do pacote está desatualizada.", HttpStatus.CONFLICT);
++        if (!fingerprint.equals(preview.fingerprint())) throw new DomainException("STALE_PACKAGE_PREVIEW", "A prévia do pacote está desatualizada.", HttpStatus.CONFLICT);
+         ServicePackageDefinition definition = findPackage(request.packageId(), request.unitId(), user);
+         PackageAppointmentContract contract = new PackageAppointmentContract();
+         contract.setClinic(user.getClinic()); contract.setPackageDefinition(definition); contract.setPatient(patientRepository.findByIdAndClinicIdWithUnits(request.patientId(), user.getClinic().getId()).orElseThrow(DomainException::tenantResourceNotFound));
+         contract.setUnit(definition.getUnit()); contract.setService(definition.getService()); contract.setCreatedBy(user); contract.setTotalSessions(definition.getTotalSessions()); contract.setTotalPrice(definition.getTotalPrice()); contract.setRequestedStartDate(request.startDate()); contract.setAppointmentTime(request.time()); contract.setEffectiveFirstDate(preview.firstDate()); contract.setEffectiveLastDate(preview.lastDate()); contract.setEffectiveWeekDays(new LinkedHashSet<>(request.effectiveWeekDays())); contract.setIdempotencyKey(key);
++        contract.setSourceDescription(definition.getDescription());
++        contract.setSourceAllowWeekDayEdit(definition.isAllowWeekDayEdit());
++        contract.setConfiguredWeekDays(new LinkedHashSet<>(definition.getWeekDays()));
++        contract.setPreviewFingerprint(preview.fingerprint());
++        contract.setRequestHash(requestHash(request));
++        contract.setPreviewJson(writePreview(preview));
+         contractRepository.saveAndFlush(contract);
+         BigDecimal price = definition.getTotalPrice().divide(BigDecimal.valueOf(definition.getTotalSessions()), 2, RoundingMode.HALF_UP);
+         List<UUID> ids = new ArrayList<>(); int i = 0;
+         for (PackageAppointmentSession session : preview.sessions()) {
+-            AppointmentResponse created = appointmentService.create(new AppointmentRequest(request.patientId(), definition.getUnit().getId(), definition.getService().getId(), request.professionalId(), session.startsAt(), definition.getService().getDurationMinutes(), price), user, key + "-" + (++i));
++            AppointmentResponse created = appointmentService.create(new AppointmentRequest(request.patientId(), definition.getUnit().getId(), definition.getService().getId(), request.professionalId(), session.startsAt(), definition.getService().getDurationMinutes(), price), user, "pkg:" + contract.getId() + ":" + (++i));
++            var appointment = appointmentRepository.findById(created.id()).orElseThrow(DomainException::tenantResourceNotFound);
++            appointment.setPackageContract(contract);
++            appointmentRepository.save(appointment);
+             ids.add(created.id());
+         }
+         return new PackageAppointmentConfirmationResponse(contract.getId(), ids, preview);
+@@ -67,13 +92,22 @@ public class PackageAppointmentService {
+     public PackageAppointmentConfirmationResponse findById(UUID id, User user) {
+         var c = contractRepository.findByIdAndClinicId(id, user.getClinic().getId()).orElseThrow(DomainException::tenantResourceNotFound);
+         requireUnitScope(user, c.getUnit().getId());
+-        return new PackageAppointmentConfirmationResponse(c.getId(), List.of(), null);
++        return fromContract(c);
+     }
+ 
+     private ServicePackageDefinition findPackage(UUID id, UUID unitId, User user) {
+         return packageRepository.findByIdAndClinicId(id, user.getClinic().getId())
+-                .filter(ServicePackageDefinition::isActive)
+                 .filter(definition -> definition.getUnit().getId().equals(unitId))
++                .filter(ServicePackageDefinition::isActive)
++                .map(definition -> {
++                    if (definition.getWeekDays().isEmpty()
++                            || definition.getWeekDays().contains(PackageWeekDay.SATURDAY)
++                            || definition.getWeekDays().contains(PackageWeekDay.SUNDAY)
++                            || definition.getTotalSessions() < definition.getWeekDays().size()) {
++                        throw new DomainException("PACKAGE_VALIDATION_ERROR", "Pacote histórico não permite novas contratações.", HttpStatus.BAD_REQUEST);
++                    }
++                    return definition;
++                })
+                 .orElseThrow(DomainException::tenantResourceNotFound);
+     }
+ 
+@@ -89,8 +123,87 @@ public class PackageAppointmentService {
+             throw DomainException.tenantResourceNotFound();
+         }
+     }
+-    private List<PackageAppointmentSession> sessions(ServicePackageDefinition definition, PackageAppointmentRequest request) { ZoneId zone = ZoneId.of(definition.getUnit().getTimeZone()); Set<DayOfWeek> days = request.effectiveWeekDays().stream().map(this::day).collect(java.util.stream.Collectors.toSet()); List<PackageAppointmentSession> result = new ArrayList<>(); LocalDate date = request.startDate(); while (result.size() < definition.getTotalSessions()) { if (days.contains(date.getDayOfWeek())) { ZonedDateTime z = ZonedDateTime.of(date, request.time(), zone); result.add(new PackageAppointmentSession(result.size()+1, date, request.time(), z.toInstant())); } date = date.plusDays(1); } return result; }
+-    private PackageAppointmentPreviewResponse response(ServicePackageDefinition d, PackageAppointmentRequest r, List<PackageAppointmentSession> s) { return new PackageAppointmentPreviewResponse(d.getId(), r.patientId(), d.getUnit().getId(), d.getTotalPrice(), s.get(0).date(), s.get(s.size()-1).date(), s, fingerprint(d,r,s)); }
+-    private String fingerprint(ServicePackageDefinition d, PackageAppointmentRequest r, List<PackageAppointmentSession> s) { try { var md=MessageDigest.getInstance("SHA-256"); return HexFormat.of().formatHex(md.digest((d.getId()+"|"+r.patientId()+"|"+r.unitId()+"|"+r.startDate()+"|"+r.time()+"|"+r.effectiveWeekDays()+"|"+s.size()).getBytes(StandardCharsets.UTF_8))); } catch(Exception e) { throw new IllegalStateException(e); } }
++    private void validateEffectiveDays(ServicePackageDefinition definition, PackageAppointmentRequest request) {
++        List<PackageWeekDay> supplied = request.effectiveWeekDays();
++        if (supplied == null || supplied.isEmpty() || supplied.stream().anyMatch(day -> day == null)
++                || new HashSet<>(supplied).size() != supplied.size()
++                || supplied.contains(PackageWeekDay.SATURDAY) || supplied.contains(PackageWeekDay.SUNDAY)
++                || supplied.size() > definition.getTotalSessions()) {
++            throw new DomainException("PACKAGE_VALIDATION_ERROR", "Dias efetivos inválidos.", HttpStatus.BAD_REQUEST);
++        }
++        if (!definition.isAllowWeekDayEdit() && !new HashSet<>(supplied).equals(definition.getWeekDays())) {
++            throw new DomainException("PACKAGE_WEEK_DAYS_LOCKED", "Os dias deste pacote não podem ser alterados.", HttpStatus.BAD_REQUEST);
++        }
++    }
++
++    private List<PackageAppointmentSession> sessions(ServicePackageDefinition definition, PackageAppointmentRequest request) {
++        ZoneId zone = ZoneId.of(definition.getUnit().getTimeZone());
++        Set<DayOfWeek> days = request.effectiveWeekDays().stream().map(this::day).collect(java.util.stream.Collectors.toSet());
++        List<PackageAppointmentSession> result = new ArrayList<>();
++        LocalDate date = request.startDate();
++        while (result.size() < definition.getTotalSessions()) {
++            if (days.contains(date.getDayOfWeek())) {
++                ZonedDateTime z = ZonedDateTime.of(date, request.time(), zone);
++                result.add(new PackageAppointmentSession(result.size() + 1, date, request.time(), z.toInstant()));
++            }
++            date = date.plusDays(1);
++        }
++        return result;
++    }
++
++    private PackageAppointmentPreviewResponse response(ServicePackageDefinition d, PackageAppointmentRequest r, List<PackageAppointmentSession> s) {
++        return new PackageAppointmentPreviewResponse(d.getId(), r.patientId(), d.getUnit().getId(), d.getTotalPrice(),
++                s.getFirst().date(), s.getLast().date(), s, fingerprint(d, r, s));
++    }
++
++    private String fingerprint(ServicePackageDefinition d, PackageAppointmentRequest r, List<PackageAppointmentSession> s) {
++        String source = d.getId() + "|" + d.getVersion() + "|" + d.getUpdatedAt() + "|"
++                + d.getDescription() + "|" + d.getTotalSessions() + "|" + d.getTotalPrice() + "|"
++                + d.isAllowWeekDayEdit() + "|" + d.getWeekDays().stream().sorted().toList() + "|"
++                + requestHash(r) + "|" + s.stream().map(PackageAppointmentSession::startsAt).toList();
++        return sha256(source);
++    }
++
++    private String requestHash(PackageAppointmentRequest r) {
++        return sha256(r.packageId() + "|" + r.patientId() + "|" + r.unitId() + "|"
++                + r.startDate() + "|" + r.time() + "|" + r.professionalId() + "|"
++                + (r.effectiveWeekDays() == null ? null : r.effectiveWeekDays().stream().sorted().toList()));
++    }
++
++    private String sha256(String value) {
++        try {
++            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
++                    .digest(value.getBytes(StandardCharsets.UTF_8)));
++        } catch (Exception exception) {
++            throw new IllegalStateException(exception);
++        }
++    }
++
++    private String writePreview(PackageAppointmentPreviewResponse preview) {
++        try { return objectMapper.writeValueAsString(preview); }
++        catch (JsonProcessingException exception) { throw new IllegalStateException(exception); }
++    }
++
++    private PackageAppointmentPreviewResponse readPreview(String json) {
++        if (json == null) return null;
++        try { return objectMapper.readValue(json, PackageAppointmentPreviewResponse.class); }
++        catch (JsonProcessingException exception) { throw new IllegalStateException(exception); }
++    }
++
++    private PackageAppointmentConfirmationResponse fromContract(PackageAppointmentContract contract) {
++        List<UUID> ids = appointmentRepository.findAllByPackageContractIdOrderByStartsAtAsc(contract.getId())
++                .stream().map(com.agendamento.smart.model.appointment.Appointment::getId).toList();
++        return new PackageAppointmentConfirmationResponse(contract.getId(), ids, readPreview(contract.getPreviewJson()));
++    }
++
++    private PackageAppointmentConfirmationResponse replay(PackageAppointmentContract contract,
++            PackageAppointmentRequest request, User user) {
++        requireUnitScope(user, contract.getUnit().getId());
++        if (!user.getId().equals(contract.getCreatedBy().getId())
++                || !requestHash(request).equals(contract.getRequestHash())) {
++            throw new DomainException("PACKAGE_IDEMPOTENCY_CONFLICT", "A chave já foi usada com outra solicitação.", HttpStatus.CONFLICT);
++        }
++        return fromContract(contract);
++    }
+     private DayOfWeek day(PackageWeekDay d) { return DayOfWeek.valueOf(d.name()); }
+ }
+diff --git a/src/main/resources/db/migration/V002__standardize_service_packages.sql b/src/main/resources/db/migration/V002__standardize_service_packages.sql
+new file mode 100644
+index 0000000..d3ec29b
+--- /dev/null
++++ b/src/main/resources/db/migration/V002__standardize_service_packages.sql
+@@ -0,0 +1,53 @@
++-- CLINIC_UNIT has no creation timestamp: assign existing units by UUID order.
++ALTER TABLE CLINIC_UNIT ADD COLUMN code VARCHAR(32);
++WITH numbered AS (
++    SELECT id, row_number() OVER (PARTITION BY clinic_id ORDER BY id) AS ordinal
++    FROM CLINIC_UNIT
++)
++UPDATE CLINIC_UNIT AS unit
++   SET code = lpad(numbered.ordinal::text, greatest(3, length(numbered.ordinal::text)), '0')
++  FROM numbered WHERE unit.id = numbered.id;
++ALTER TABLE CLINIC_UNIT ALTER COLUMN code SET NOT NULL;
++ALTER TABLE CLINIC_UNIT ADD CONSTRAINT chk_clinic_unit_code_format CHECK (code ~ '^[0-9]{3,}$');
++ALTER TABLE CLINIC_UNIT ADD CONSTRAINT uk_clinic_unit_clinic_code UNIQUE (clinic_id, code);
++
++-- Serialize each clinic's inserts before reading its current maximum.
++CREATE OR REPLACE FUNCTION assign_clinic_unit_code()
++RETURNS trigger LANGUAGE plpgsql AS $$
++DECLARE next_code bigint;
++BEGIN
++    PERFORM pg_advisory_xact_lock(hashtextextended(NEW.clinic_id::text, 0));
++    SELECT coalesce(max(code::bigint), 0) + 1 INTO next_code
++      FROM CLINIC_UNIT WHERE clinic_id = NEW.clinic_id;
++    NEW.code := lpad(next_code::text, greatest(3, length(next_code::text)), '0');
++    RETURN NEW;
++END;
++$$;
++CREATE TRIGGER trg_assign_clinic_unit_code
++BEFORE INSERT ON CLINIC_UNIT FOR EACH ROW EXECUTE FUNCTION assign_clinic_unit_code();
++
++ALTER TABLE SERVICE_PACKAGE ADD COLUMN allow_week_day_edit BOOLEAN;
++UPDATE SERVICE_PACKAGE SET allow_week_day_edit = TRUE;
++ALTER TABLE SERVICE_PACKAGE ALTER COLUMN allow_week_day_edit SET DEFAULT FALSE;
++ALTER TABLE SERVICE_PACKAGE ALTER COLUMN allow_week_day_edit SET NOT NULL;
++
++ALTER TABLE PACKAGE_CONTRACT ADD COLUMN source_description VARCHAR(2000);
++ALTER TABLE PACKAGE_CONTRACT ADD COLUMN source_allow_week_day_edit BOOLEAN;
++ALTER TABLE PACKAGE_CONTRACT ADD COLUMN preview_fingerprint VARCHAR(64);
++ALTER TABLE PACKAGE_CONTRACT ADD COLUMN request_hash VARCHAR(64);
++ALTER TABLE PACKAGE_CONTRACT ADD COLUMN preview_json TEXT;
++CREATE TABLE PACKAGE_CONTRACT_CONFIGURED_WEEK_DAY (
++    contract_id UUID NOT NULL REFERENCES PACKAGE_CONTRACT(id) ON DELETE CASCADE,
++    week_day VARCHAR(16) NOT NULL,
++    CONSTRAINT pk_package_contract_configured_week_day PRIMARY KEY (contract_id, week_day)
++);
++
++CREATE TABLE SERVICE_PACKAGE_CREATE_REQUEST (
++    clinic_id UUID NOT NULL REFERENCES CLINIC(id),
++    idempotency_key VARCHAR(120) NOT NULL,
++    created_by UUID NOT NULL REFERENCES USERS(id),
++    payload_hash VARCHAR(64) NOT NULL,
++    result_json TEXT NOT NULL,
++    created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
++    CONSTRAINT pk_service_package_create_request PRIMARY KEY (clinic_id, idempotency_key)
++);
+diff --git a/src/test/java/com/agendamento/smart/service/ServicePackageServiceTest.java b/src/test/java/com/agendamento/smart/service/ServicePackageServiceTest.java
+index 2a92f13..fee68f7 100644
+--- a/src/test/java/com/agendamento/smart/service/ServicePackageServiceTest.java
++++ b/src/test/java/com/agendamento/smart/service/ServicePackageServiceTest.java
+@@ -6,9 +6,11 @@ import com.agendamento.smart.model.clinic.Clinic;
+ import com.agendamento.smart.model.unit.ClinicUnit;
+ import com.agendamento.smart.model.servicepackage.PackageWeekDay;
+ import com.agendamento.smart.model.servicepackage.ServicePackageDefinition;
++import com.agendamento.smart.model.serviceoffering.ServiceOffering;
+ import com.agendamento.smart.model.user.User;
+ import com.agendamento.smart.model.user.UserRole;
+ import com.agendamento.smart.repository.ServiceOfferingRepository;
++import com.agendamento.smart.repository.ClinicRepository;
+ import com.agendamento.smart.repository.ServicePackageRepository;
+ import com.agendamento.smart.repository.UnitRepository;
+ import org.junit.jupiter.api.Test;
+@@ -16,10 +18,15 @@ import org.junit.jupiter.api.extension.ExtendWith;
+ import org.springframework.data.domain.Page;
+ import org.mockito.InjectMocks;
+ import org.mockito.Mock;
++import org.mockito.Spy;
++import org.mockito.ArgumentCaptor;
++import org.springframework.jdbc.core.JdbcTemplate;
++import com.fasterxml.jackson.databind.ObjectMapper;
+ import org.mockito.junit.jupiter.MockitoExtension;
+ 
+ import java.math.BigDecimal;
+ import java.util.List;
++import java.util.Map;
+ import java.util.Optional;
+ import java.util.UUID;
+ 
+@@ -37,6 +44,9 @@ class ServicePackageServiceTest {
+     @Mock private ServiceOfferingRepository serviceRepository;
+     @Mock private ServicePackageUsageService usageService;
+     @Mock private UnitScopeService unitScopeService;
++    @Mock private ClinicRepository clinicRepository;
++    @Mock private JdbcTemplate jdbc;
++    @Spy private ObjectMapper objectMapper = new ObjectMapper().findAndRegisterModules();
+     @InjectMocks private ServicePackageService service;
+ 
+     @Test
+@@ -51,6 +61,132 @@ class ServicePackageServiceTest {
+         verify(packageRepository, never()).saveAndFlush(org.mockito.ArgumentMatchers.any());
+     }
+ 
++    @Test
++    void createsCanonicalDescriptionAndDefaultsToLockedDays() {
++        User admin = admin();
++        ClinicUnit source = unit(admin.getClinic(), "Matriz");
++        source.setCode("001");
++        ServiceOffering offering = new ServiceOffering();
++        offering.setId(UUID.randomUUID());
++        offering.setName("Fisioterapia");
++        when(unitRepository.findByIdAndClinicId(source.getId(), admin.getClinic().getId()))
++                .thenReturn(Optional.of(source));
++        when(serviceRepository.findByIdAndClinicId(offering.getId(), admin.getClinic().getId()))
++                .thenReturn(Optional.of(offering));
++        when(packageRepository.saveAndFlush(org.mockito.ArgumentMatchers.any()))
++                .thenAnswer(invocation -> invocation.getArgument(0));
++        ServicePackageRequest request = new ServicePackageRequest("nome livre", "descrição livre",
++                source.getId(), offering.getId(), 10, new BigDecimal("400.00"),
++                List.of(PackageWeekDay.MONDAY, PackageWeekDay.FRIDAY), true);
++
++        var result = service.create(admin, request);
++
++        assertThat(result.description()).isEqualTo("10-FISIOTERAPIA-2-SEG E SEX-001");
++        assertThat(result.name()).isEqualTo(result.description());
++        assertThat(result.unitCode()).isEqualTo("001");
++        assertThat(result.allowWeekDayEdit()).isFalse();
++        offering.setName("Avaliação física");
++        assertThat(service.create(admin, request).description())
++                .isEqualTo("10-AVALIAÇÃO FÍSICA-2-SEG E SEX-001");
++    }
++
++    @Test
++    void rejectsWeekendAndSessionsBelowFrequency() {
++        User admin = admin();
++        UUID unitId = UUID.randomUUID();
++        UUID serviceId = UUID.randomUUID();
++        var weekend = new ServicePackageRequest(null, null, unitId, serviceId, 10,
++                new BigDecimal("10.00"), List.of(PackageWeekDay.SUNDAY), true);
++        var insufficient = new ServicePackageRequest(null, null, unitId, serviceId, 1,
++                new BigDecimal("10.00"), List.of(PackageWeekDay.MONDAY, PackageWeekDay.FRIDAY), true);
++
++        assertThatThrownBy(() -> service.create(admin, weekend))
++                .isInstanceOfSatisfying(DomainException.class,
++                        exception -> assertThat(exception.getCode()).isEqualTo("PACKAGE_VALIDATION_ERROR"));
++        assertThatThrownBy(() -> service.create(admin, insufficient))
++                .isInstanceOfSatisfying(DomainException.class,
++                        exception -> assertThat(exception.getCode()).isEqualTo("PACKAGE_VALIDATION_ERROR"));
++        verify(packageRepository, never()).saveAndFlush(org.mockito.ArgumentMatchers.any());
++    }
++
++    @Test
++    void refusesMovingAnExistingPackageToAnotherUnit() {
++        User admin = admin();
++        ClinicUnit source = unit(admin.getClinic(), "Matriz");
++        UUID packageId = UUID.randomUUID();
++        ServicePackageDefinition definition = new ServicePackageDefinition();
++        definition.setId(packageId);
++        definition.setUnit(source);
++        when(packageRepository.findByIdAndClinicId(packageId, admin.getClinic().getId()))
++                .thenReturn(Optional.of(definition));
++        ServicePackageRequest request = new ServicePackageRequest(null, null, UUID.randomUUID(),
++                UUID.randomUUID(), 10, BigDecimal.TEN, List.of(PackageWeekDay.MONDAY), true);
++
++        assertThatThrownBy(() -> service.update(admin, packageId, request))
++                .isInstanceOfSatisfying(DomainException.class,
++                        exception -> assertThat(exception.getCode()).isEqualTo("PACKAGE_VALIDATION_ERROR"));
++        verify(packageRepository, never()).saveAndFlush(org.mockito.ArgumentMatchers.any());
++    }
++
++    @Test
++    void replicationRetriesReturnSameIdsAndRejectChangedPayload() {
++        User admin = admin();
++        ClinicUnit source = unit(admin.getClinic(), "Matriz");
++        source.setCode("001");
++        ClinicUnit target = unit(admin.getClinic(), "Filial");
++        target.setCode("002");
++        ServiceOffering offering = new ServiceOffering();
++        offering.setId(UUID.randomUUID());
++        offering.setName("Pilates");
++        ServicePackageRequest request = new ServicePackageRequest(null, null, source.getId(),
++                offering.getId(), 10, new BigDecimal("200.00"),
++                List.of(PackageWeekDay.MONDAY, PackageWeekDay.FRIDAY), true,
++                false, List.of(target.getId()));
++        when(unitRepository.findAllByClinicIdAndIdIn(admin.getClinic().getId(), List.of(target.getId())))
++                .thenReturn(List.of(target));
++        when(unitRepository.findByIdAndClinicId(source.getId(), admin.getClinic().getId()))
++                .thenReturn(Optional.of(source));
++        when(serviceRepository.findByIdAndClinicId(offering.getId(), admin.getClinic().getId()))
++                .thenReturn(Optional.of(offering));
++        when(clinicRepository.findByIdForUpdate(admin.getClinic().getId()))
++                .thenReturn(Optional.of(admin.getClinic()));
++        when(packageRepository.saveAndFlush(org.mockito.ArgumentMatchers.any()))
++                .thenAnswer(invocation -> {
++                    ServicePackageDefinition item = invocation.getArgument(0);
++                    item.setId(UUID.randomUUID());
++                    return item;
++                });
++
++        var first = service.create(admin, request, "key");
++        assertThat(first.replicatedPackages()).hasSize(1);
++        assertThat(first.replicatedPackages().getFirst().unitCode()).isEqualTo("002");
++        assertThat(first.replicatedPackages().getFirst().description()).isEqualTo("10-PILATES-2-SEG E SEX-002");
++        ArgumentCaptor<String> hash = ArgumentCaptor.forClass(String.class);
++        ArgumentCaptor<String> json = ArgumentCaptor.forClass(String.class);
++        verify(jdbc).update(org.mockito.ArgumentMatchers.anyString(),
++                org.mockito.ArgumentMatchers.eq(admin.getClinic().getId()),
++                org.mockito.ArgumentMatchers.eq("key"), org.mockito.ArgumentMatchers.eq(admin.getId()),
++                hash.capture(), json.capture());
++        when(jdbc.queryForList(org.mockito.ArgumentMatchers.anyString(),
++                org.mockito.ArgumentMatchers.eq(admin.getClinic().getId()),
++                org.mockito.ArgumentMatchers.eq("key")))
++                .thenReturn(List.of(Map.of("created_by", admin.getId(), "payload_hash", hash.getValue(),
++                        "result_json", json.getValue())));
++
++        var repeated = service.create(admin, request, "key");
++        assertThat(repeated.id()).isEqualTo(first.id());
++        assertThat(repeated.replicatedPackages().getFirst().id())
++                .isEqualTo(first.replicatedPackages().getFirst().id());
++        ServicePackageRequest changed = new ServicePackageRequest(null, null, source.getId(),
++                offering.getId(), 11, new BigDecimal("200.00"), request.weekDays(), true,
++                false, request.replicateToUnitIds());
++        assertThatThrownBy(() -> service.create(admin, changed, "key"))
++                .isInstanceOfSatisfying(DomainException.class,
++                        exception -> assertThat(exception.getCode()).isEqualTo("PACKAGE_IDEMPOTENCY_CONFLICT"));
++        verify(packageRepository, org.mockito.Mockito.times(2))
++                .saveAndFlush(org.mockito.ArgumentMatchers.any());
++    }
++
+     @Test
+     void refusesStatusChangeWhenFuturePackageAppointmentRelationReportsUsage() {
+         User admin = admin();
+@@ -115,25 +251,27 @@ class ServicePackageServiceTest {
+         ClinicUnit ownUnit = unit(clinic, "Matriz");
+         User basic = User.builder().clinic(clinic).clinicUnit(ownUnit).role(UserRole.USER).build();
+         when(unitScopeService.requireSingleAllowedUnitId(basic)).thenReturn(ownUnit.getId());
+-        when(packageRepository.findPageByClinicIdAndFilters(
++        when(packageRepository.findEligiblePageForUnit(
+                 org.mockito.ArgumentMatchers.eq(clinic.getId()),
+                 org.mockito.ArgumentMatchers.eq(ownUnit.getId()),
+                 org.mockito.ArgumentMatchers.isNull(),
+-                org.mockito.ArgumentMatchers.eq(true),
+                 org.mockito.ArgumentMatchers.isNull(),
+                 org.mockito.ArgumentMatchers.isNull(),
++                org.mockito.ArgumentMatchers.eq(PackageWeekDay.SATURDAY),
++                org.mockito.ArgumentMatchers.eq(PackageWeekDay.SUNDAY),
+                 org.mockito.ArgumentMatchers.any()))
+                 .thenReturn(Page.empty());
+ 
+         service.findAll(basic, null, null, false, null, " ", 0, 10);
+ 
+-        verify(packageRepository).findPageByClinicIdAndFilters(
++        verify(packageRepository).findEligiblePageForUnit(
+                 org.mockito.ArgumentMatchers.eq(clinic.getId()),
+                 org.mockito.ArgumentMatchers.eq(ownUnit.getId()),
+                 org.mockito.ArgumentMatchers.isNull(),
+-                org.mockito.ArgumentMatchers.eq(true),
+                 org.mockito.ArgumentMatchers.isNull(),
+                 org.mockito.ArgumentMatchers.isNull(),
++                org.mockito.ArgumentMatchers.eq(PackageWeekDay.SATURDAY),
++                org.mockito.ArgumentMatchers.eq(PackageWeekDay.SUNDAY),
+                 org.mockito.ArgumentMatchers.any());
+     }
+ 
+@@ -149,6 +287,6 @@ class ServicePackageServiceTest {
+ 
+     private User admin() {
+         Clinic clinic = Clinic.builder().id(UUID.randomUUID()).name("Clínica").build();
+-        return User.builder().clinic(clinic).role(UserRole.ADMIN).build();
++        return User.builder().id(UUID.randomUUID()).clinic(clinic).role(UserRole.ADMIN).build();
+     }
+ }
+diff --git a/src/test/java/com/agendamento/smart/service/packageappointment/PackageAppointmentServiceTest.java b/src/test/java/com/agendamento/smart/service/packageappointment/PackageAppointmentServiceTest.java
+index 1085a24..b2c3a42 100644
+--- a/src/test/java/com/agendamento/smart/service/packageappointment/PackageAppointmentServiceTest.java
++++ b/src/test/java/com/agendamento/smart/service/packageappointment/PackageAppointmentServiceTest.java
+@@ -13,6 +13,7 @@ import com.agendamento.smart.model.unit.ClinicUnit;
+ import com.agendamento.smart.model.user.User;
+ import com.agendamento.smart.model.user.UserRole;
+ import com.agendamento.smart.repository.PackageAppointmentContractRepository;
++import com.agendamento.smart.repository.ClinicRepository;
+ import com.agendamento.smart.repository.PatientRepository;
+ import com.agendamento.smart.repository.ServicePackageRepository;
+ import com.agendamento.smart.service.UnitScopeService;
+@@ -47,6 +48,7 @@ class PackageAppointmentServiceTest {
+     @Mock private AppointmentService appointmentService;
+     @Mock private PatientRepository patientRepository;
+     @Mock private UnitScopeService unitScopeService;
++    @Mock private ClinicRepository clinicRepository;
+     @InjectMocks private PackageAppointmentService service;
+ 
+     @Test
+@@ -111,7 +113,6 @@ class PackageAppointmentServiceTest {
+     void confirmRejectsAnIncompatiblePatientBeforePersistence() {
+         Fixture fixture = fixture(UserRole.ADMIN, fixtureUnitId());
+         ClinicUnit otherUnit = unit(fixture.clinic(), "Outra unidade");
+-        fixture.patient().setUnits(new LinkedHashSet<>(Set.of(otherUnit)));
+         when(contractRepository.findByClinicIdAndIdempotencyKey(fixture.clinic().getId(), "key"))
+                 .thenReturn(Optional.empty());
+         when(unitScopeService.allowedUnits(fixture.user())).thenReturn(List.of(fixture.unit()));
+@@ -119,14 +120,45 @@ class PackageAppointmentServiceTest {
+                 .thenReturn(Optional.of(fixture.definition()));
+         when(patientRepository.findByIdAndClinicIdWithUnits(fixture.patient().getId(), fixture.clinic().getId()))
+                 .thenReturn(Optional.of(fixture.patient()));
++        String fingerprint = service.preview(fixture.request(), fixture.user()).fingerprint();
++        fixture.patient().setUnits(new LinkedHashSet<>(Set.of(otherUnit)));
++        when(clinicRepository.findByIdForUpdate(fixture.clinic().getId()))
++                .thenReturn(Optional.of(fixture.clinic()));
++        when(packageRepository.findByIdAndClinicIdForUpdate(fixture.definition().getId(), fixture.clinic().getId()))
++                .thenReturn(Optional.of(fixture.definition()));
+ 
+-        assertThatThrownBy(() -> service.confirm(fixture.request(), fixture.user(), "key", null))
+-                .isInstanceOf(DomainException.class);
++        assertThatThrownBy(() -> service.confirm(fixture.request(), fixture.user(), "key", fingerprint))
++                .isInstanceOfSatisfying(DomainException.class,
++                        exception -> assertThat(exception.getCode()).isEqualTo("TENANT_RESOURCE_NOT_FOUND"));
+ 
+         verify(contractRepository, never()).saveAndFlush(any(PackageAppointmentContract.class));
+         verify(appointmentService, never()).create(any(), any(), any());
+     }
+ 
++    @Test
++    void confirmationRejectsPreviewWhenPolicyChangedBeforePackageLock() {
++        Fixture fixture = fixture(UserRole.ADMIN, fixtureUnitId());
++        when(unitScopeService.allowedUnits(fixture.user())).thenReturn(List.of(fixture.unit()));
++        when(packageRepository.findByIdAndClinicId(fixture.definition().getId(), fixture.clinic().getId()))
++                .thenReturn(Optional.of(fixture.definition()));
++        when(patientRepository.findByIdAndClinicIdWithUnits(fixture.patient().getId(), fixture.clinic().getId()))
++                .thenReturn(Optional.of(fixture.patient()));
++        String originalFingerprint = service.preview(fixture.request(), fixture.user()).fingerprint();
++        fixture.definition().setAllowWeekDayEdit(true);
++        when(contractRepository.findByClinicIdAndIdempotencyKey(fixture.clinic().getId(), "key"))
++                .thenReturn(Optional.empty());
++        when(clinicRepository.findByIdForUpdate(fixture.clinic().getId()))
++                .thenReturn(Optional.of(fixture.clinic()));
++        when(packageRepository.findByIdAndClinicIdForUpdate(fixture.definition().getId(), fixture.clinic().getId()))
++                .thenReturn(Optional.of(fixture.definition()));
++
++        assertThatThrownBy(() -> service.confirm(fixture.request(), fixture.user(), "key", originalFingerprint))
++                .isInstanceOfSatisfying(DomainException.class,
++                        exception -> assertThat(exception.getCode()).isEqualTo("STALE_PACKAGE_PREVIEW"));
++        verify(contractRepository, never()).saveAndFlush(any(PackageAppointmentContract.class));
++        verify(appointmentService, never()).create(any(), any(), any());
++    }
++
+     private Fixture fixture(UserRole role, UUID unitId) {
+         Clinic clinic = Clinic.builder().id(UUID.randomUUID()).name("Clínica").build();
+         ClinicUnit unit = unit(clinic, "Matriz");
+@@ -154,6 +186,7 @@ class PackageAppointmentServiceTest {
+         definition.setTotalSessions(1);
+         definition.setTotalPrice(new BigDecimal("125.00"));
+         definition.setActive(true);
++        definition.setWeekDays(new LinkedHashSet<>(Set.of(PackageWeekDay.MONDAY)));
+         Patient patient = new Patient();
+         patient.setId(UUID.randomUUID());
+         patient.setClinic(clinic);

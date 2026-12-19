@@ -13,6 +13,7 @@ export interface ServicePackage {
   id: string
   unitId: string
   unitName: string
+  unitCode?: string | null
   serviceId: string
   serviceName: string
   name: string
@@ -22,17 +23,24 @@ export interface ServicePackage {
   weekDays: PackageWeekDay[]
   weeklyFrequency: number
   active: boolean
+  allowWeekDayEdit: boolean
 }
 
 export interface ServicePackageInput {
-  name: string
-  description?: string
   unitId: string
   serviceId: string
   totalSessions: number
   totalPrice: string
   weekDays: PackageWeekDay[]
   active: boolean
+  allowWeekDayEdit: boolean
+  replicateToUnitIds?: string[]
+}
+
+export interface ServicePackageSaveResponse extends ServicePackage {
+  replicatedPackages?: Array<
+    Pick<ServicePackage, 'id' | 'unitId' | 'unitCode' | 'description'>
+  >
 }
 
 export interface ServicePackageFilters {
@@ -146,12 +154,16 @@ export const packagesApi = baseApi.injectEndpoints({
       query: (id) => ({ url: `/api/service-packages/${id}` }),
       providesTags: (_result, _error, id) => [{ type: 'ServicePackage', id }],
     }),
-    createServicePackage: builder.mutation<ServicePackage, ServicePackageInput>(
+    createServicePackage: builder.mutation<
+      ServicePackageSaveResponse,
+      { data: ServicePackageInput; idempotencyKey: string }
+    >(
       {
-        query: (data) => ({
+        query: ({ data, idempotencyKey }) => ({
           url: '/api/service-packages',
           method: 'POST',
           data,
+          headers: { 'Idempotency-Key': idempotencyKey },
         }),
         invalidatesTags: ['ServicePackage'],
       },

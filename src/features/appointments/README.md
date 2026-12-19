@@ -90,6 +90,22 @@ prévia e a confirmação usam os valores efetivos do formulário; uma confirma�
 bem sucedida invalida `Appointment/LIST` para atualizar a agenda. A API continua
 responsável por autorização, conflitos e validação definitiva de horários.
 
+O diálogo de pacote é compartilhado pela entrada da célula e pelo topbar. Ao
+selecionar um pacote, ele carrega os dias configurados e exige uma política
+`allowWeekDayEdit` explícita na resposta: `false` deixa os dias fixos; `true`
+permite alterá-los somente para a contratação atual. Sábado e domingo não
+podem ser escolhidos, e a prévia fica indisponível se a frequência efetiva
+superar o total de sessões ou se o pacote recebido já for incompatível com as
+regras de dias úteis. Resposta sem política impede a prévia e informa a
+incompatibilidade, sem presumir uma permissão. Trocar pacote, unidade ou dias
+descarta a prévia anterior. Quando a API retorna `STALE_PACKAGE_PREVIEW` na
+confirmação, o diálogo descarta a prévia, atualiza o catálogo e pede nova
+simulação. Ao repetir a confirmação dos mesmos dados após uma resposta perdida
+ou stale, reutiliza a mesma chave de idempotência; dados diferentes recebem
+outra chave. Outros erros retornados são apresentados no diálogo. Essas
+verificações locais orientam a pessoa, enquanto a API precisa revalidar a
+política e os dias antes de criar qualquer agendamento.
+
 ### Apresentação mobile
 
 Na rota `/appointments`, a viewport compacta apresenta uma data por vez. O

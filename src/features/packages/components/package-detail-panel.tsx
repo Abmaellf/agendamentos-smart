@@ -13,6 +13,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 
 import type { ServicePackage } from '../api/packages'
+import { packageDisplayDescription } from '../model/package-description'
 
 const weekDayLabels: Record<ServicePackage['weekDays'][number], string> = {
   SUNDAY: 'Domingo',
@@ -55,8 +56,8 @@ export function PackageDetailPanel({
           <div className="flex items-start justify-between gap-4">
             <div>
               <DialogDescription>Detalhe do pacote</DialogDescription>
-              <DialogTitle className="mt-1">
-                {item?.name ?? 'Pacote selecionado'}
+              <DialogTitle className="mt-1 break-words">
+                {item ? packageDisplayDescription(item) : 'Pacote selecionado'}
               </DialogTitle>
             </div>
             <DialogClose asChild>
@@ -96,7 +97,9 @@ export function PackageDetailPanel({
               </div>
               <div>
                 <dt className="text-muted-foreground">Unidade</dt>
-                <dd className="font-medium">{item.unitName}</dd>
+                <dd className="font-medium">
+                  {item.unitName}{item.unitCode ? ` (${item.unitCode})` : ''}
+                </dd>
               </div>
               <div>
                 <dt className="text-muted-foreground">Sessões</dt>
@@ -120,12 +123,19 @@ export function PackageDetailPanel({
               </div>
             </dl>
 
-            {item.description ? (
+            {item.description && item.description !== item.name ? (
               <div>
-                <p className="text-muted-foreground text-sm">Descrição</p>
+                <p className="text-muted-foreground text-sm">Descrição histórica</p>
                 <p className="mt-1 text-sm">{item.description}</p>
               </div>
             ) : null}
+
+            <p className="text-sm">
+              Edição dos dias no agendamento:{' '}
+              {typeof item.allowWeekDayEdit === 'boolean'
+                ? item.allowWeekDayEdit ? 'permitida' : 'bloqueada'
+                : 'indisponível'}
+            </p>
 
             <div>
               <p className="text-muted-foreground text-sm">Dias configurados</p>
