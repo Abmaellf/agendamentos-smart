@@ -113,6 +113,29 @@ describe('agendamento por pacote pela célula da agenda', () => {
     expect(screen.getByRole('combobox', { name: 'Unidade' })).toHaveTextContent('Unidade Centro')
   })
 
+  it('exibe a affordance de hover e foco na célula livre futura', async () => {
+    setupPackageApi()
+    renderAgenda()
+
+    const cell = await screen.findByTestId('appointment-cell-2026-08-13-13')
+    const cellContainer = cell.parentElement as HTMLElement
+    const hoverAction = within(cell).getByTestId('appointment-cell-hover-action')
+
+    expect(cell).toHaveAttribute('data-hover-action-visible', 'false')
+    expect(hoverAction).toHaveClass('opacity-0')
+
+    fireEvent.mouseEnter(cellContainer)
+
+    expect(cell).toHaveAttribute('data-hover-action-visible', 'true')
+    expect(hoverAction).toHaveClass('opacity-100')
+
+    fireEvent.mouseLeave(cellContainer)
+    fireEvent.focus(cell)
+
+    expect(cell).toHaveAttribute('data-hover-action-visible', 'true')
+    expect(hoverAction).toHaveClass('opacity-100')
+  })
+
   it('usa a unidade exibida após troca no ADMIN e mantém a unidade fixa no BASIC', async () => {
     const user = userEvent.setup()
     setupPackageApi()

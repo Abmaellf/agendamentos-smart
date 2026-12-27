@@ -17,23 +17,27 @@ import { NavLink } from 'react-router-dom'
 import { cn } from '@/lib/utils'
 import { useGetProfileQuery } from '@/api/get-profile'
 
+type NavigationRole = 'ADMIN' | 'SUPER_ADMIN_GLOBAL'
+
 type AvailableNavigationItem = {
   label: string
   icon: LucideIcon
   to: string
   availability: 'available'
-  roles?: Array<'ADMIN' | 'SUPER_ADMIN_GLOBAL'>
+  roles?: NavigationRole[]
 }
 
 type UnavailableNavigationItem = {
   label: string
   icon: LucideIcon
   availability: 'unavailable'
+  roles?: NavigationRole[]
 }
 
 type NavigationSubmenuItem = {
   label: string
   icon: LucideIcon
+  roles?: NavigationRole[]
   children: Array<{
     label: string
     to: string
@@ -64,12 +68,14 @@ export const sidebarNavigationItems: SidebarNavigationItem[] = [
     icon: FileUp,
     to: '/imports/patients-appointments',
     availability: 'available',
+    roles: ['ADMIN'],
   },
   {
     label: 'Profissionais',
     icon: Stethoscope,
     to: '/doctor',
     availability: 'available',
+    roles: ['ADMIN'],
   },
   {
     label: 'Usuários',
@@ -83,6 +89,7 @@ export const sidebarNavigationItems: SidebarNavigationItem[] = [
     icon: Settings,
     to: '/configuration',
     availability: 'available',
+    roles: ['ADMIN'],
   },
   {
     label: 'Configuração global da clínica',
@@ -94,6 +101,7 @@ export const sidebarNavigationItems: SidebarNavigationItem[] = [
   {
     label: 'Serviços',
     icon: CircleHelp,
+    roles: ['ADMIN'],
     children: [
       { label: 'Serviços oferecidos', to: '/services/offerings' },
       { label: 'Pacotes', to: '/services/packages' },
@@ -108,6 +116,7 @@ export const sidebarNavigationItems: SidebarNavigationItem[] = [
     label: 'Financeiro',
     icon: CircleDollarSign,
     availability: 'unavailable',
+    roles: ['ADMIN'],
   },
 ]
 

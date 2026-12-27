@@ -16,6 +16,12 @@ front-end.
 
 O caminho externo de agenda é `/api/appointments` para consulta e criação.
 
+Na matriz semanal, a data selecionada para navegação e a data corrente são
+estados visuais distintos: somente a coluna cuja data é hoje recebe o rótulo e
+a tarja de `Hoje`; selecionar uma data diferente mantém apenas o destaque de
+navegação. As linhas horizontais da grade atravessam todas as colunas, inclusive
+a coluna de hoje e quando ela também está selecionada.
+
 O topbar também expõe “Agendamento de Pacotes”. A contratação usa o modal da
 feature irmã `packages`; as definições administrativas não alteram o fluxo
 manual desta feature.
@@ -82,6 +88,10 @@ aparece para a hora já iniciada no fuso da unidade nem enquanto a consulta da
 agenda carrega ou falha. Cartões e o botão `+` da hora corrente mantêm suas
 ações próprias.
 
+Ao passar o mouse ou focar uma célula elegível, o botão exibe uma affordance
+visual circular com `+`; células ocupadas, passadas ou indisponíveis não exibem
+essa ação.
+
 O botão abre `PackageAppointmentDialog` com `Data inicial` igual ao dia da
 célula, `Horário` igual ao início da hora e `Unidade` igual à unidade da agenda.
 Os campos continuam editáveis conforme o papel da pessoa. A troca de unidade,
@@ -137,7 +147,14 @@ normal, enquanto o hover verde continua atravessando toda a linha da hora. Ao
 posicionar o mouse sobre uma célula específica, ela recebe uma borda `solid` de
 `1px` na cor `#6F3CFF`; as demais células permanecem sem essa borda. O
 destaque desaparece ao sair, sem iniciar atualização ou chamada HTTP. Na hora
-corrente, a área pode abranger a altura efetiva dos cartões simultâneos.
+ corrente, a área pode abranger a altura efetiva dos cartões simultâneos.
+
+Para evitar que a grade horizontal ou um cartão cubra parte do destaque, a
+borda roxa é renderizada por uma camada única no nível da matriz, acima dos
+divisores e dos cartões. Essa camada usa a combinação de data/hora em hover e a
+geometria das linhas visuais para posicionar os quatro lados da célula; ela é
+somente visual (`pointer-events: none`) e não altera a área de clique da célula
+nem a interação com o cartão.
 
 O botão circular `+` fica no canto inferior direito desse agrupamento, usando
 `border-radius: 50%` e sem diagonal ou área triangular adicional. O controle

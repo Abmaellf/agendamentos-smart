@@ -19,6 +19,9 @@ Oferecer uma única navegação responsiva para as rotas internas da aplicação
 - a entrada `Usuários` aparece somente após confirmação de perfil `ADMIN` e
   leva a `/users`; a entrada `Configuração global da clínica` aparece somente
   para perfil `SUPER_ADMIN_GLOBAL` e leva a `/platform/clinic-settings`;
+- para sessões `BASIC`, o menu oculta Importar pacientes e agendamentos,
+  Profissionais, Configurações, Serviços e Financeiro; essa ocultação é apenas
+  de apresentação e não substitui a autorização das rotas ou da API;
 - `/configuration` permanece como destino operacional separado da prévia global;
 - o card de rodapé é apenas informativo, sem link ou ação de domínio.
 

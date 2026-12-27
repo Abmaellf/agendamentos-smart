@@ -6,6 +6,8 @@ import { describe, expect, it } from 'vitest'
 import { AppSidebar } from '@/components/AppSidebar'
 import { AppLayout } from '@/_layout/app'
 import { renderWithProviders } from '@/test/render'
+import { basicSession } from '@/test/builders/appointment'
+import { apiScenario } from '@/test/server'
 
 function CurrentPath() {
   const location = useLocation()
@@ -41,9 +43,13 @@ function renderLayout(route: string, isCompact = false) {
 }
 
 describe('AppSidebar', () => {
-  it('apresenta os destinos disponíveis e marca a rota ativa', () => {
+  it('apresenta os destinos disponíveis e marca a rota ativa', async () => {
     renderWithProviders(<AppSidebar variant="desktop" />, {
       route: '/appointments',
+    })
+
+    await screen.findByRole('link', {
+      name: 'Importar pacientes e agendamentos',
     })
 
     expect(screen.getByRole('link', { name: 'Início' })).toHaveAttribute(
@@ -84,9 +90,37 @@ describe('AppSidebar', () => {
     )
   })
 
-  it('marca a importação como destino ativo', () => {
+  it('oculta os menus administrativos para BASIC em desktop e compacto', async () => {
+    apiScenario.session = basicSession
+    const { rerender } = renderWithProviders(
+      <AppSidebar variant="desktop" />,
+      { route: '/appointments' },
+    )
+
+    await screen.findByRole('link', { name: 'Agenda' })
+    expect(
+      screen.queryByRole('link', { name: 'Importar pacientes e agendamentos' }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Profissionais' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Configurações' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Serviços')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Serviços oferecidos' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Pacotes' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /financeiro/i })).not.toBeInTheDocument()
+
+    rerender(<AppSidebar variant="compact" isOpen />)
+    await screen.findByRole('link', { name: 'Agenda' })
+    expect(screen.queryByText('Serviços')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /financeiro/i })).not.toBeInTheDocument()
+  })
+
+  it('marca a importação como destino ativo', async () => {
     renderWithProviders(<AppSidebar variant="desktop" />, {
       route: '/imports/patients-appointments',
+    })
+
+    await screen.findByRole('link', {
+      name: 'Importar pacientes e agendamentos',
     })
 
     expect(

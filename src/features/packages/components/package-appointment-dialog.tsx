@@ -66,6 +66,41 @@ const requiredLabelClassName =
 const pastTimeMessage =
   'O horário informado já passou. Escolha uma data e hora futuras.'
 
+function formatPreviewDate(date: string) {
+  const [year, month, day] = date.split('-')
+  if (!year || !month || !day) return date
+  return `${day}/${month}/${year}`
+}
+
+function maskDateInput(value: string) {
+  const digits = value.replace(/\D/g, '').slice(0, 8)
+
+  if (digits.length <= 2) return digits
+  if (digits.length <= 4) {
+    return `${digits.slice(0, 2)}/${digits.slice(2)}`
+  }
+
+  return `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`
+}
+
+function parseDateInput(value: string) {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value)
+  if (!match) return ''
+
+  const [, day, month, year] = match
+  const date = new Date(Number(year), Number(month) - 1, Number(day))
+
+  if (
+    date.getFullYear() !== Number(year) ||
+    date.getMonth() !== Number(month) - 1 ||
+    date.getDate() !== Number(day)
+  ) {
+    return ''
+  }
+
+  return `${year}-${month}-${day}`
+}
+
 function appointmentErrorData(error: unknown) {
   if (!error || typeof error !== 'object' || !('data' in error)) return null
   const data = error.data
@@ -227,8 +262,10 @@ export function PackageAppointmentDialog({
   const [unitId, setUnitId] = useState(initialSlot?.unitId ?? '')
   const [patientId, setPatientId] = useState('')
   const [packageId, setPackageId] = useState('')
-  const [startDate, setStartDate] = useState(
-    initialSlot?.date ?? defaultDate ?? '',
+  const initialStartDate = initialSlot?.date ?? defaultDate ?? ''
+  const [startDate, setStartDate] = useState(initialStartDate)
+  const [startDateInput, setStartDateInput] = useState(() =>
+    formatPreviewDate(initialStartDate),
   )
   const [time, setTime] = useState(initialSlot?.time ?? '')
   const [professionalId, setProfessionalId] = useState('')
@@ -241,6 +278,8 @@ export function PackageAppointmentDialog({
   const [actionError, setActionError] = useState('')
   const [clockNow, setClockNow] = useState(() => new Date())
   const confirmationKeys = useRef(new Map<string, string>())
+  const startDateInputIsInvalid =
+    startDateInput.length === 10 && !parseDateInput(startDateInput)
 
   const unitIsReadOnly = session.user.role === 'BASIC'
   const unitsQuery = useGetUnitsQuery(undefined, { skip: !open })
@@ -384,6 +423,7 @@ export function PackageAppointmentDialog({
     setPatientId('')
     setPackageId('')
     setStartDate(initialSlot.date)
+    setStartDateInput(formatPreviewDate(initialSlot.date))
     setTime(initialSlot.time)
     setProfessionalId('')
     setEffectiveWeekDays([])
@@ -424,7 +464,9 @@ export function PackageAppointmentDialog({
       setUnitId(initialSlot?.unitId ?? '')
       setPatientId('')
       setPackageId('')
-      setStartDate(initialSlot?.date ?? defaultDate ?? '')
+      const nextStartDate = initialSlot?.date ?? defaultDate ?? ''
+      setStartDate(nextStartDate)
+      setStartDateInput(formatPreviewDate(nextStartDate))
       setTime(initialSlot?.time ?? '')
       setProfessionalId('')
       setEffectiveWeekDays([])
@@ -689,14 +731,27 @@ export function PackageAppointmentDialog({
             <FormField
               label="Data inicial"
               labelClassName={requiredLabelClassName}
+              error={
+                startDateInputIsInvalid
+                  ? 'Informe uma data válida no formato dd/mm/aaaa.'
+                  : undefined
+              }
             >
               <input
                 aria-label="Data inicial"
                 className={controlClassName}
-                type="date"
-                value={startDate}
+                type="text"
+                inputMode="numeric"
+                maxLength={10}
+                placeholder="dd/mm/aaaa"
+                value={startDateInput}
+                aria-invalid={startDateInputIsInvalid}
                 onChange={(event) => {
-                  setStartDate(event.target.value)
+                  const nextInput = maskDateInput(event.target.value)
+                  const nextStartDate = parseDateInput(nextInput)
+
+                  setStartDateInput(nextInput)
+                  setStartDate(nextStartDate)
                   resetPreview()
                 }}
               />
@@ -898,13 +953,14 @@ export function PackageAppointmentDialog({
                 </p>
                 <p className="mt-1 text-sm text-[#355746]">
                   {previewState.data.sessions.length} sessões ·{' '}
-                  {previewState.data.firstDate} até {previewState.data.lastDate}
+                  {formatPreviewDate(previewState.data.firstDate)} até{' '}
+                  {formatPreviewDate(previewState.data.lastDate)}
                 </p>
               </div>
               <ul className="grid gap-1 text-sm text-[#355746] sm:grid-cols-2">
                 {previewState.data.sessions.map((item) => (
                   <li key={item.sequence}>
-                    {item.sequence}. {item.date} às {item.time}
+                    {item.sequence}. {formatPreviewDate(item.date)} às {item.time}
                   </li>
                 ))}
               </ul>

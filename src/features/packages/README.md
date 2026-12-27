@@ -123,6 +123,10 @@ continuam editáveis; `ADMIN` pode escolher outra unidade autorizada no modal,
 enquanto `BASIC` mantém a unidade da sessão. Trocar a unidade limpa paciente,
 pacote e prévia incompatíveis. A data inicial é o limite inferior da recorrência:
 a primeira sessão pode ocorrer depois, conforme os dias efetivos do pacote.
+O campo `Data inicial` é controlado e exibe `dd/MM/yyyy`, inserindo as barras
+durante a digitação e rejeitando datas civis impossíveis. O estado técnico
+continua em `yyyy-MM-dd`, que é o valor usado nas validações, na prévia e nos
+payloads; a máscara não altera o contrato da API.
 Antes de prévia ou confirmação, o modal da célula bloqueia data e hora que já
 passaram no fuso da unidade efetiva. A API é responsável pela validação final
 e por rejeitar sessões passadas sem gravação parcial.
@@ -138,6 +142,9 @@ pacote, data inicial, horário, profissional opcional e dias efetivos. A ação
 adaptadores, fingerprint e chave de idempotência já definidos no contrato. A
 interface orienta o preenchimento e os estados de carregamento/erro, mas não é
 fonte de autorização, escopo de clínica/unidade ou integridade da contratação.
+As datas exibidas no resumo e na lista da prévia são localizadas para o padrão
+pt-BR (`dd/MM/yyyy`); os valores técnicos enviados e recebidos pelo contrato
+continuam em ISO (`yyyy-MM-dd`).
 O seletor de horário apresenta somente horas inteiras entre `07:00` e `20:00`,
 sem intervalos de meia hora; a API continua sendo a autoridade final para
 validar o horário recebido.
