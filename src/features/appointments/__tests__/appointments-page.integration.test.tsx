@@ -419,6 +419,12 @@ describe('integração da criação com a agenda semanal', () => {
       within(weeklyGrid).getByTestId('appointments-day-header-2026-08-13'),
     ).toHaveAttribute('data-selected', 'true')
     expect(
+      within(weeklyGrid).getByTestId('appointments-day-header-2026-08-13'),
+    ).toHaveAttribute('data-today', 'true')
+    expect(
+      within(weeklyGrid).getByTestId('appointments-day-header-2026-08-12'),
+    ).toHaveAttribute('data-today', 'false')
+    expect(
       within(weeklyGrid).getByTestId('weekly-appointments-time-ruler'),
     ).toHaveTextContent('07:00')
     expect(
@@ -429,6 +435,65 @@ describe('integração da criação com a agenda semanal', () => {
     ).toHaveAttribute('data-top-minutes', '750')
     expect(within(weeklyGrid).getAllByRole('region')).toHaveLength(5)
     expect(within(weeklyGrid).getAllByLabelText('Calendário')).toHaveLength(5)
+  })
+
+  it('mantém a indicação Hoje somente na data corrente ao navegar entre semanas', async () => {
+    renderAppointmentsPage()
+
+    const dateInput = await screen.findByLabelText(/selecionar data da agenda/i)
+    const currentWeek = await screen.findByTestId('weekly-appointments')
+    expect(
+      within(currentWeek).getByTestId('appointments-day-header-2026-08-13'),
+    ).toHaveAttribute('data-today', 'true')
+
+    fireEvent.change(dateInput, { target: { value: '2026-08-05' } })
+
+    const previousWeek = await screen.findByTestId('weekly-appointments')
+    expect(
+      within(previousWeek).getByTestId('appointments-day-header-2026-08-05'),
+    ).toHaveAttribute('data-selected', 'true')
+    expect(
+      within(previousWeek).getAllByRole('columnheader').every(
+        (header) => header.getAttribute('data-today') === 'false',
+      ),
+    ).toBe(true)
+    expect(within(previousWeek).queryByText('Hoje')).not.toBeInTheDocument()
+
+    fireEvent.change(dateInput, { target: { value: '2026-08-12' } })
+    const currentWeekAgain = await screen.findByTestId('weekly-appointments')
+    expect(
+      within(currentWeekAgain).getByTestId(
+        'appointments-day-header-2026-08-13',
+      ),
+    ).toHaveAttribute('data-today', 'true')
+    expect(
+      within(currentWeekAgain).getByTestId(
+        'appointments-day-header-2026-08-12',
+      ),
+    ).toHaveAttribute('data-selected', 'true')
+    expect(
+      within(currentWeekAgain).getByTestId(
+        'appointments-day-header-2026-08-12',
+      ),
+    ).toHaveAttribute('data-today', 'false')
+  })
+
+  it('mantém os divisores horizontais na coluna de hoje e nas demais colunas', async () => {
+    renderAppointmentsPage()
+
+    const weeklyGrid = await screen.findByTestId('weekly-appointments')
+    const matrix = within(weeklyGrid).getByTestId('weekly-appointments-matrix')
+    const lines = within(matrix).getByTestId('weekly-appointments-grid-lines')
+
+    expect(
+      lines.querySelectorAll('[data-testid^="weekly-grid-line-"]'),
+    ).toHaveLength(13)
+    expect(
+      within(weeklyGrid).getByTestId('appointments-day-2026-08-13'),
+    ).toHaveAttribute('data-today', 'true')
+    expect(
+      within(weeklyGrid).getByTestId('appointments-day-2026-08-12'),
+    ).toHaveAttribute('data-today', 'false')
   })
 
   it('posiciona cards por duração e distribui sobreposições lateralmente', async () => {
@@ -577,11 +642,26 @@ describe('integração da criação com a agenda semanal', () => {
       '[data-testid="appointments-day-2026-08-11"] [data-hour="7"]',
     ) as HTMLElement
 
+    expect(
+      within(weeklyGrid).queryByTestId('weekly-appointments-hover-border'),
+    ).not.toBeInTheDocument()
+
     fireEvent.mouseEnter(mondayCell)
 
+    const hoverBorder = within(weeklyGrid).getByTestId(
+      'weekly-appointments-hover-border',
+    )
     expect(mondayCell).toHaveAttribute('data-hovered', 'true')
     expect(mondayCell).toHaveClass('border-[#6F3CFF]')
     expect(mondayCell).toHaveClass('bg-[#dff7eb]/70')
+    expect(hoverBorder).toHaveAttribute('data-hover-day', '2026-08-10')
+    expect(hoverBorder).toHaveAttribute('data-hover-hour', '7')
+    expect(hoverBorder).toHaveClass(
+      'box-border',
+      'border',
+      'border-[#6F3CFF]',
+      'z-[5]',
+    )
     expect(tuesdayCell).toHaveAttribute('data-hovered', 'false')
     expect(tuesdayCell).toHaveClass('border-transparent')
     expect(tuesdayCell).toHaveClass('bg-[#dff7eb]/70')
@@ -591,6 +671,9 @@ describe('integração da criação com a agenda semanal', () => {
     expect(mondayCell).toHaveAttribute('data-hovered', 'false')
     expect(mondayCell).toHaveClass('border-transparent')
     expect(mondayCell).not.toHaveClass('bg-[#dff7eb]/70')
+    expect(
+      within(weeklyGrid).queryByTestId('weekly-appointments-hover-border'),
+    ).not.toBeInTheDocument()
   })
 
   it('destaca a célula correspondente quando o cursor está sobre o card do paciente', async () => {
@@ -610,14 +693,23 @@ describe('integração da criação com a agenda semanal', () => {
 
     fireEvent.mouseEnter(card)
 
+    const hoverBorder = within(weeklyGrid).getByTestId(
+      'weekly-appointments-hover-border',
+    )
     expect(cardCell).toHaveAttribute('data-hovered', 'true')
     expect(cardCell).toHaveClass('border-[#6F3CFF]')
     expect(cardCell).toHaveClass('bg-[#dff7eb]/70')
+    expect(hoverBorder).toHaveAttribute('data-hover-day', '2026-08-13')
+    expect(hoverBorder).toHaveAttribute('data-hover-hour', '7')
+    expect(hoverBorder).toHaveClass('border', 'border-[#6F3CFF]', 'z-[5]')
 
     fireEvent.mouseLeave(card)
 
     expect(cardCell).toHaveAttribute('data-hovered', 'false')
     expect(cardCell).toHaveClass('border-transparent')
+    expect(
+      within(weeklyGrid).queryByTestId('weekly-appointments-hover-border'),
+    ).not.toBeInTheDocument()
   })
 
   it('exibe a tarja compacta afixada e mantém a matriz rolável em telas estreitas', async () => {

@@ -396,6 +396,31 @@ export function AppointmentsPage() {
       })),
     [baseVisualWeeklyGrid, visualHourRows],
   )
+  const hoveredCellOverlay = useMemo(() => {
+    if (!hoveredDayHour) return null
+
+    const separatorIndex = hoveredDayHour.lastIndexOf('-')
+    if (separatorIndex < 0) return null
+
+    const dayKey = hoveredDayHour.slice(0, separatorIndex)
+    const hour = Number(hoveredDayHour.slice(separatorIndex + 1))
+    const dayIndex = visualWeeklyGrid.findIndex((day) => day.key === dayKey)
+    const row = visualHourRows.find((item) => item.hour === hour)
+
+    if (dayIndex < 0 || !row) return null
+
+    const columnCount = isCompactViewport ? 1 : 5
+    const columnWidthPercent = 100 / columnCount
+
+    return {
+      dayKey,
+      hour,
+      topPx: row.topPx,
+      heightPx: row.heightPx,
+      leftPercent: dayIndex * columnWidthPercent,
+      widthPercent: columnWidthPercent,
+    }
+  }, [hoveredDayHour, isCompactViewport, visualHourRows, visualWeeklyGrid])
   const maxAppointmentEndPx = visualWeeklyGrid
     .flatMap((day) => day.appointments)
     .reduce(
@@ -627,10 +652,14 @@ export function AppointmentsPage() {
                         role="columnheader"
                         data-testid={`appointments-day-header-${day.key}`}
                         data-selected={isSelected}
+                        data-today={isToday}
                         className={cn(
                           'relative flex min-h-[5.5rem] items-center justify-between gap-2 border-r border-[#dfe9ef] px-4 py-3 last:border-r-0',
-                          // isSelected && 'bg-[#e9f8f2] shadow-[inset_0_3px_0_#069b6d]',
-                          isSelected && 'bg-[#d6f3e4] shadow-[inset_0_3px_0_#069b6d]',
+                          isToday &&
+                            'bg-[#d6f3e4] shadow-[inset_0_3px_0_#069b6d]',
+                          isSelected &&
+                            !isToday &&
+                            'bg-[#eef8f3] shadow-[inset_0_0_0_1px_#b8e4cf]',
                         )}
                       >
                         <div className="min-w-0 text-center">
@@ -638,7 +667,8 @@ export function AppointmentsPage() {
                             id={`appointments-day-${day.key}`}
                             className={cn(
                               'text-lg leading-tight font-bold text-[#17202a]',
-                              isSelected && 'text-[#075e46]',
+                              isToday && 'text-[#075e46]',
+                              isSelected && !isToday && 'text-[#355746]',
                             )}
                           >
                             {dayName(day.date)}
@@ -656,7 +686,8 @@ export function AppointmentsPage() {
                           aria-label="Calendário"
                           className={cn(
                             'size-6 shrink-0 text-[#069b6d]',
-                            isSelected && 'text-[#057c59]',
+                            isToday && 'text-[#057c59]',
+                            isSelected && !isToday && 'text-[#4f8a70]',
                           )}
                         />
                       </div>
@@ -750,11 +781,13 @@ export function AppointmentsPage() {
                   >
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-0 z-0"
+                      data-testid="weekly-appointments-grid-lines"
+                      className="pointer-events-none absolute inset-0 z-[1]"
                     >
                       {visualHourRows.map((row) => (
                         <div
                           key={row.hour}
+                          data-testid={`weekly-grid-line-${row.hour}`}
                           className="absolute inset-x-0 border-b border-[#dfe9ef]"
                           style={{ top: `${row.topPx + row.heightPx - 1}px` }}
                         />
@@ -810,10 +843,13 @@ export function AppointmentsPage() {
                           aria-label={`${dayName(day.date)} - ${format(day.date, 'd')}`}
                           data-testid={`appointments-day-${day.key}`}
                           data-selected={isSelected}
+                          data-today={day.key === todayKey}
                           className={cn(
-                            'relative min-w-0 border-r border-[#dfe9ef] last:border-r-0',
-                            // isSelected && 'bg-[#f4fcf8]/70',
-                            isSelected && 'bg-[#d6f3e4]/70',
+                            'relative z-0 min-w-0 border-r border-[#dfe9ef] last:border-r-0',
+                            day.key === todayKey && 'bg-[#f4fcf8]/60',
+                            isSelected &&
+                              day.key !== todayKey &&
+                              'bg-[#f7fcf9]/80',
                           )}
                         >
                           {hourLabels.map((hour) =>
@@ -834,14 +870,14 @@ export function AppointmentsPage() {
                                   activeUnit?.timeZone ?? '',
                                   clockNow,
                                 )
-
+                              const isHoveredCell = hoveredDayHour === cellKey
                               return (
                                 <div
                                   key={hour}
                                   data-hour={hour}
                                   data-row-top={row?.topPx}
                                   data-row-height={row?.heightPx}
-                                  data-hovered={hoveredDayHour === cellKey}
+                                  data-hovered={isHoveredCell}
                                   aria-hidden={!canOpenPackage}
                                   onMouseEnter={() => {
                                     setHoveredHour(hour)
@@ -854,8 +890,7 @@ export function AppointmentsPage() {
                                   className={cn(
                                     'pointer-events-auto absolute inset-x-0 z-0 border border-transparent transition-colors',
                                     hoveredHour === hour && 'bg-[#dff7eb]/70',
-                                    hoveredDayHour === cellKey &&
-                                      'border-[#6F3CFF]',
+                                    isHoveredCell && 'border-[#6F3CFF]',
                                   )}
                                   style={{
                                     top: `${row?.topPx ?? (hour - WEEK_GRID_START_HOUR) * HOUR_HEIGHT_PX}px`,
@@ -866,8 +901,19 @@ export function AppointmentsPage() {
                                     <button
                                       type="button"
                                       data-testid={`appointment-cell-${cellKey}`}
+                                      data-hover-action-visible={
+                                        hoveredDayHour === cellKey
+                                      }
                                       aria-label={`Agendar pacote em ${dayName(day.date)} ${dayDateLabel(day.date)} às ${time} na ${selectedUnitName}`}
-                                      className="absolute inset-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-[#6F3CFF] focus-visible:outline-offset-[-2px]"
+                                      className="group absolute inset-0 z-[2] cursor-pointer focus-visible:outline-2 focus-visible:outline-[#6F3CFF] focus-visible:outline-offset-[-2px]"
+                                      onFocus={() => {
+                                        setHoveredHour(hour)
+                                        setHoveredDayHour(cellKey)
+                                      }}
+                                      onBlur={() => {
+                                        setHoveredHour(null)
+                                        setHoveredDayHour(null)
+                                      }}
                                       onClick={() => {
                                         if (
                                           !session ||
@@ -891,7 +937,20 @@ export function AppointmentsPage() {
                                           sessionKey,
                                         })
                                       }}
-                                    />
+                                    >
+                                      <span
+                                        aria-hidden="true"
+                                        data-testid="appointment-cell-hover-action"
+                                        className={cn(
+                                          'pointer-events-none absolute top-1/2 left-1/2 grid size-9 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-[#078f58] text-white shadow-[0_6px_14px_rgb(4_92_57_/_28%)] transition-opacity duration-150',
+                                          hoveredDayHour === cellKey
+                                            ? 'opacity-100'
+                                            : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100',
+                                        )}
+                                      >
+                                        <Plus className="size-5" />
+                                      </span>
+                                    </button>
                                   ) : null}
                                 </div>
                               )
@@ -1113,6 +1172,22 @@ export function AppointmentsPage() {
                         </section>
                       )
                     })}
+
+                    {hoveredCellOverlay ? (
+                      <div
+                        aria-hidden="true"
+                        data-testid="weekly-appointments-hover-border"
+                        data-hover-day={hoveredCellOverlay.dayKey}
+                        data-hover-hour={hoveredCellOverlay.hour}
+                        className="pointer-events-none absolute z-[5] box-border border border-[#6F3CFF] transition-[top,left,width,height] duration-100"
+                        style={{
+                          top: `${hoveredCellOverlay.topPx}px`,
+                          height: `${hoveredCellOverlay.heightPx}px`,
+                          left: `${hoveredCellOverlay.leftPercent}%`,
+                          width: `${hoveredCellOverlay.widthPercent}%`,
+                        }}
+                      />
+                    ) : null}
                   </div>
                 </div>
               </div>

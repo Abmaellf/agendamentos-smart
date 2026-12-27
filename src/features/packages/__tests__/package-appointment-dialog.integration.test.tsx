@@ -115,14 +115,14 @@ function setupPackageApi(
           patientId: body.patientId,
           unitId: body.unitId,
           totalPrice: '500.00',
-          firstDate: '2026-08-24',
-          lastDate: '2026-09-02',
+          firstDate: '2026-12-17',
+          lastDate: '2026-12-30',
           sessions: [
             {
               sequence: 1,
-              date: '2026-08-24',
+              date: '2026-12-17',
               time: body.time,
-              startsAt: '2026-08-24T12:30:00.000Z',
+              startsAt: '2026-12-17T12:30:00.000Z',
             },
           ],
           fingerprint: 'preview-fingerprint',
@@ -325,6 +325,86 @@ describe('diálogo de agendamento por pacote', () => {
     })
     expect(confirmationHeaders[0]?.idempotencyKey).toMatch(/.+/)
     expect(confirmationHeaders[0]?.fingerprint).toBe('preview-fingerprint')
+  })
+
+  it('apresenta as datas da prévia no padrão pt-BR sem alterar o payload', async () => {
+    const user = userEvent.setup()
+    const { previewRequests } = setupPackageApi()
+    renderWithProviders(
+      <PackageAppointmentDialog
+        session={adminSession}
+        defaultDate="2026-12-17"
+      />,
+    )
+
+    await openDialog(user)
+    expect(screen.getByLabelText('Data inicial')).toHaveValue('17/12/2026')
+    await selectOption(user, 'Unidade', 'unit-a')
+    await selectOption(user, 'Paciente', 'patient-a')
+    await selectOption(user, 'Pacote', 'package-unit-a')
+    await chooseTime(user, '08:00')
+    await user.click(screen.getByRole('button', { name: /gerar prévia/i }))
+
+    const preview = await screen.findByTestId('package-preview')
+    expect(preview).toHaveTextContent('1 sessões · 17/12/2026 até 30/12/2026')
+    expect(preview).toHaveTextContent('1. 17/12/2026 às 08:00')
+    expect(preview).not.toHaveTextContent('2026-12-17')
+    expect(previewRequests[0]).toMatchObject({ startDate: '2026-12-17' })
+  })
+
+  it('aplica a máscara pt-BR e converte a data digitada para ISO no payload', async () => {
+    const user = userEvent.setup()
+    const { previewRequests } = setupPackageApi()
+    renderWithProviders(
+      <PackageAppointmentDialog
+        session={adminSession}
+        defaultDate="2026-12-17"
+      />,
+    )
+
+    await openDialog(user)
+    const dateInput = screen.getByLabelText('Data inicial')
+    fireEvent.change(dateInput, { target: { value: '18/12/2026' } })
+
+    expect(dateInput).toHaveValue('18/12/2026')
+
+    await selectOption(user, 'Unidade', 'unit-a')
+    await selectOption(user, 'Paciente', 'patient-a')
+    await selectOption(user, 'Pacote', 'package-unit-a')
+    await chooseTime(user, '08:00')
+    await user.click(screen.getByRole('button', { name: /gerar prévia/i }))
+    await waitFor(() => expect(previewRequests).toHaveLength(1))
+
+    expect(previewRequests[0]).toMatchObject({ startDate: '2026-12-18' })
+  })
+
+  it('rejeita uma data impossível no campo controlado', async () => {
+    const user = userEvent.setup()
+    const { previewRequests } = setupPackageApi()
+    renderWithProviders(
+      <PackageAppointmentDialog
+        session={adminSession}
+        defaultDate="2026-12-17"
+      />,
+    )
+
+    await openDialog(user)
+    const dateInput = screen.getByLabelText('Data inicial')
+    fireEvent.change(dateInput, { target: { value: '31/02/2026' } })
+
+    expect(dateInput).toHaveValue('31/02/2026')
+    expect(dateInput).toHaveAttribute('aria-invalid', 'true')
+    expect(
+      screen.getByText('Informe uma data válida no formato dd/mm/aaaa.'),
+    ).toBeVisible()
+
+    await selectOption(user, 'Unidade', 'unit-a')
+    await selectOption(user, 'Paciente', 'patient-a')
+    await selectOption(user, 'Pacote', 'package-unit-a')
+    await chooseTime(user, '08:00')
+
+    expect(screen.getByRole('button', { name: /gerar prévia/i })).toBeDisabled()
+    expect(previewRequests).toHaveLength(0)
   })
 
   it('destaca o horário escolhido e invalida a prévia quando ele muda', async () => {
@@ -666,7 +746,7 @@ describe('diálogo de agendamento por pacote', () => {
 
     await selectOption(user, 'Paciente', 'patient-a')
     await selectOption(user, 'Pacote', 'package-unit-a')
-    expect(screen.getByLabelText('Data inicial')).toHaveValue('2026-08-13')
+    expect(screen.getByLabelText('Data inicial')).toHaveValue('13/08/2026')
     expect(screen.getByRole('combobox', { name: 'Horário' })).toHaveTextContent(
       '14:00',
     )
@@ -733,7 +813,7 @@ describe('diálogo de agendamento por pacote', () => {
     expect(
       await screen.findByRole('combobox', { name: 'Unidade' }),
     ).toHaveTextContent('Unidade Centro')
-    expect(screen.getByLabelText('Data inicial')).toHaveValue('2026-08-13')
+    expect(screen.getByLabelText('Data inicial')).toHaveValue('13/08/2026')
     expect(screen.getByRole('combobox', { name: 'Horário' })).toHaveTextContent(
       '14:00',
     )
@@ -746,7 +826,7 @@ describe('diálogo de agendamento por pacote', () => {
     expect(
       await screen.findByRole('dialog', { name: /agendamento de pacotes/i }),
     ).toBeVisible()
-    expect(screen.getByLabelText('Data inicial')).toHaveValue('2026-08-14')
+    expect(screen.getByLabelText('Data inicial')).toHaveValue('14/08/2026')
     expect(screen.getByRole('combobox', { name: 'Horário' })).toHaveTextContent(
       '09:00',
     )
@@ -791,7 +871,7 @@ describe('diálogo de agendamento por pacote', () => {
     await selectOption(user, 'Paciente', 'patient-unit-b')
     await selectOption(user, 'Pacote', 'package-unit-b')
     fireEvent.change(screen.getByLabelText('Data inicial'), {
-      target: { value: '2026-08-14' },
+      target: { value: '14/08/2026' },
     })
     await chooseTime(user, '09:00')
     await user.click(screen.getByRole('button', { name: /gerar prévia/i }))
