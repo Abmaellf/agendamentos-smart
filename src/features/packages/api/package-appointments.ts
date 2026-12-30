@@ -61,7 +61,10 @@ export const packageAppointmentsApi = baseApi.injectEndpoints({
           ...(fingerprint ? { 'X-Preview-Fingerprint': fingerprint } : {}),
         },
       }),
-      invalidatesTags: [{ type: 'Appointment', id: 'LIST' }],
+      invalidatesTags: (_result, _error, { data }) => [
+        { type: 'Appointment', id: 'LIST' },
+        { type: 'PackageContract', id: `PATIENT-${data.patientId}` },
+      ],
     }),
   }),
 })

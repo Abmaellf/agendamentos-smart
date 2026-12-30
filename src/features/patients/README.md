@@ -10,11 +10,14 @@ administrativa de pacientes. A rota pública da feature permanece `/paciente`.
 ```text
 patients/
 ├── api/
+│   ├── package-contracts.ts
 │   └── patients.ts
 ├── components/
 │   ├── add-patient-modal.tsx
 │   ├── edit-patient-modal.tsx
+│   ├── package-contract-appointments-modal.tsx
 │   ├── patient-detail-modal.tsx
+│   ├── patient-package-history.tsx
 │   ├── patient-status-badge.tsx
 │   ├── patient-table-filter.tsx
 │   └── patient-table.tsx
@@ -37,6 +40,8 @@ patients/
 | Cadastrar | `POST /patient/save` |
 | Editar | `PATCH /patient/{id}` com `name` e `unitIds` |
 | Alterar situação | `PATCH /patient/{id}/status` com `active` |
+| Listar pacotes contratados | `GET /api/package-contracts?patientId&page&size` |
+| Atendimentos de um contrato | `GET /api/package-contracts/{id}` |
 
 Não existe `DELETE` físico. A inativação é reversível, mantém o registro e
 permite consultar `status=INATIVO`. A API continua responsável por tenant,
@@ -71,12 +76,42 @@ restrição visual não substitui a validação server-side.
 O cadastro existente continua em `POST /patient/save` e invalida a lista após
 sucesso. O backend é a autoridade final para todas as operações.
 
+## Pacotes contratados
+
+O detalhe e a edição mostram uma lista somente de leitura, paginada em grupos
+de cinco contratos e independente da página da grade de pacientes. A API irmã
+ordena por `createdAt DESC, id DESC` e devolve `content`, `page`, `size`,
+`totalElements`, `totalPages` e `last`. Cada item apresenta a descrição
+histórica da contratação, data, unidade e total de sessões. A descrição vem do
+snapshot salvo no contrato; o nome da unidade é atual. Mudanças ou inativação
+do pacote administrativo não alteram o snapshot exibido. O histórico trata
+carregamento, vazio e erro com nova tentativa. `BASIC` o consulta apenas no
+detalhe; a API valida clínica, paciente e unidade em todas as consultas.
+
+`Ver atendimentos` abre um modal somente de leitura para o contrato selecionado.
+`GET /api/package-contracts/{id}` devolve `{ contract, appointments }`; cada
+atendimento contém `id`, `sequence`, `date`, `time` e `status` atual. A lista
+exibe a sequência original, data, horário e status textual, inclusive
+agendado, em atendimento, finalizado, cancelado e falta; o frontend também
+reconhece `REAGENDADO` se a API passar a enviá-lo. O modal trata carregamento,
+erro, nova tentativa, Escape e retorno do foco ao botão acionador. Fechá-lo
+preserva a página do histórico e os campos em edição. Confirmação de novo
+pacote e mutações de status de atendimento invalidam o cache do histórico.
+
+Os tipos e consultas do contrato ficam em `api/package-contracts.ts`. Os
+endpoints dependem da change correspondente na API irmã. O endpoint antigo
+`GET /api/package-appointments/{id}` mantém a resposta de confirmação e não
+fornece o status atual dos atendimentos.
+
 ## Verificação
 
 Os testes de integração cobrem colunas, filtros de nome/unidade/situação,
 paginação, vazio, erro recuperável, detalhe, foco, edição, situação e
 restrição de mutações para BASIC. Os testes de API cobrem a normalização do
 envelope e os contratos remotos de cadastro e manutenção.
+`patient-package-history.integration.test.tsx` cobre lista, paginação,
+seleção, status, erros, nova tentativa, foco, edição e isolamento entre
+pacientes.
 
 ## Importação CSV
 

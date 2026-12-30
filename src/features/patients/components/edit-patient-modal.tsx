@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { LoaderCircle } from 'lucide-react'
 
 import type { UnitOption } from '@/@types/appointment'
@@ -21,6 +21,7 @@ interface PatientEditModalProps {
   units: UnitOption[]
   isLoading?: boolean
   isSaving?: boolean
+  history?: ReactNode
   onOpenChange: (open: boolean) => void
   onSubmit: (data: UpdatePatientInput) => void
 }
@@ -36,6 +37,7 @@ export function PatientEditModal({
   units,
   isLoading = false,
   isSaving = false,
+  history,
   onOpenChange,
   onSubmit,
 }: PatientEditModalProps) {
@@ -81,7 +83,7 @@ export function PatientEditModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>Editar paciente</DialogTitle>
           <DialogDescription>
@@ -137,6 +139,8 @@ export function PatientEditModal({
                 </p>
               )}
             </fieldset>
+
+            {history}
 
             {error ? (
               <p className="text-sm text-red-700" role="alert">

@@ -20,12 +20,20 @@ import {
 } from '../api/patients'
 import { PatientDetailModal } from '../components/patient-detail-modal'
 import { PatientEditModal } from '../components/edit-patient-modal'
+import {
+  useGetPackageContractDetailQuery,
+  useGetPatientPackageContractsQuery,
+  type PackageContractSummary,
+} from '../api/package-contracts'
+import { PatientPackageHistory } from '../components/patient-package-history'
+import { PackageContractAppointmentsModal } from '../components/package-contract-appointments-modal'
 import { PatientFormModal } from '../components/patient-form-modal'
 import { PatientTableFilter } from '../components/patient-table-filter'
 import { PatientTable } from '../components/patient-table'
 import { patientErrorMessage } from '../model/patient-errors'
 
 const PAGE_SIZE = 5
+const CONTRACT_PAGE_SIZE = 5
 const emptyFilters: PatientFilters = { name: '' }
 
 export function Patient() {
@@ -35,8 +43,12 @@ export function Patient() {
   const [detailOpen, setDetailOpen] = useState(false)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editOpen, setEditOpen] = useState(false)
+  const [contractPage, setContractPage] = useState(0)
+  const [activeContract, setActiveContract] =
+    useState<PackageContractSummary | null>(null)
   const detailReturnFocus = useRef<HTMLElement | null>(null)
   const editReturnFocus = useRef<HTMLElement | null>(null)
+  const contractReturnFocus = useRef<HTMLElement | null>(null)
 
   const sessionQuery = useGetAppointmentSessionQuery()
   const unitsQuery = useGetUnitsQuery()
@@ -50,6 +62,19 @@ export function Patient() {
   const detailQuery = useGetPatientQuery(selectedId ?? '', {
     skip: !selectedId,
   })
+  const historyPatientId = editingId ?? selectedId
+  const contractsQuery = useGetPatientPackageContractsQuery(
+    {
+      patientId: historyPatientId ?? '',
+      page: contractPage,
+      size: CONTRACT_PAGE_SIZE,
+    },
+    { skip: !historyPatientId || (!detailOpen && !editOpen) },
+  )
+  const contractDetailQuery = useGetPackageContractDetailQuery(
+    activeContract?.id ?? '',
+    { skip: !activeContract, refetchOnMountOrArgChange: true },
+  )
   const [updatePatient, updatePatientState] = useUpdatePatientMutation()
   const [updatePatientStatus, updatePatientStatusState] =
     useUpdatePatientStatusMutation()
@@ -75,11 +100,26 @@ export function Patient() {
   const selectedListItem =
     patients.find((patient) => patient.id === selectedId) ?? null
   const selectedPatient = selectedId
-    ? detailQuery.data ?? selectedListItem
+    ? detailQuery.currentData ?? selectedListItem
     : null
   const editingPatient = editingId
-    ? detailQuery.data ?? patients.find((patient) => patient.id === editingId) ?? null
+    ? detailQuery.currentData ?? patients.find((patient) => patient.id === editingId) ?? null
     : null
+
+  const history = historyPatientId ? (
+    <PatientPackageHistory
+      data={contractsQuery.currentData}
+      isLoading={contractsQuery.isLoading}
+      isFetching={contractsQuery.isFetching}
+      isError={contractsQuery.isError}
+      onRetry={() => void contractsQuery.refetch()}
+      onPageChange={(page) => setContractPage(page)}
+      onOpenContract={(contract, trigger) => {
+        contractReturnFocus.current = trigger
+        setActiveContract(contract)
+      }}
+    />
+  ) : null
 
   useEffect(() => {
     if (selectedId && !patients.some((patient) => patient.id === selectedId)) {
@@ -103,6 +143,10 @@ export function Patient() {
   }
 
   function selectPatient(patient: PatientListItem, trigger?: HTMLElement) {
+    if (selectedId !== patient.id) {
+      setContractPage(0)
+      setActiveContract(null)
+    }
     setSelectedId(patient.id)
     detailReturnFocus.current =
       trigger ??
@@ -113,6 +157,10 @@ export function Patient() {
   }
 
   function openEditModal(patient: PatientListItem, trigger?: HTMLElement) {
+    if (selectedId !== patient.id) {
+      setContractPage(0)
+      setActiveContract(null)
+    }
     editReturnFocus.current =
       trigger ??
       detailReturnFocus.current ??
@@ -126,6 +174,7 @@ export function Patient() {
   }
 
   function handleDetailOpenChange(open: boolean) {
+    if (!open && activeContract) return
     setDetailOpen(open)
 
     if (!open) {
@@ -134,11 +183,23 @@ export function Patient() {
   }
 
   function handleEditOpenChange(open: boolean) {
+    if (!open && activeContract) return
     setEditOpen(open)
 
     if (!open) {
       setEditingId(null)
       requestAnimationFrame(() => editReturnFocus.current?.focus())
+    }
+  }
+
+  function handleContractOpenChange(open: boolean) {
+    if (!open) {
+      setActiveContract(null)
+      requestAnimationFrame(() => {
+        if (contractReturnFocus.current?.isConnected) {
+          contractReturnFocus.current.focus()
+        }
+      })
     }
   }
 
@@ -237,6 +298,7 @@ export function Patient() {
         isError={detailQuery.isError}
         statusUpdating={updatePatientStatusState.isLoading}
         canManage={isAdmin}
+        history={history}
         onOpenChange={handleDetailOpenChange}
         onEdit={openEditModal}
         onToggleStatus={(patient) => void toggleStatus(patient)}
@@ -248,8 +310,19 @@ export function Patient() {
         units={units}
         isLoading={Boolean(editingId && detailQuery.isLoading)}
         isSaving={updatePatientState.isLoading}
+        history={history}
         onOpenChange={handleEditOpenChange}
         onSubmit={(data) => void submitEdit(data)}
+      />
+
+      <PackageContractAppointmentsModal
+        open={Boolean(activeContract)}
+        contract={activeContract}
+        data={contractDetailQuery.currentData}
+        isFetching={contractDetailQuery.isFetching}
+        isError={contractDetailQuery.isError}
+        onRetry={() => void contractDetailQuery.refetch()}
+        onOpenChange={handleContractOpenChange}
       />
 
       {patientsQuery.isFetching && !patientsQuery.isLoading ? (
