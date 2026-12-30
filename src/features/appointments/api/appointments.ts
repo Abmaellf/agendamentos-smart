@@ -89,7 +89,10 @@ export const appointmentsApi = baseApi.injectEndpoints({
         method: 'PATCH',
         data: { status },
       }),
-      invalidatesTags: [{ type: 'Appointment', id: 'LIST' }],
+      invalidatesTags: [
+        { type: 'Appointment', id: 'LIST' },
+        'PackageContract',
+      ],
     }),
     startCurrentHour: builder.mutation<
       StartCurrentHourResponse,
@@ -100,7 +103,10 @@ export const appointmentsApi = baseApi.injectEndpoints({
         method: 'POST',
         data,
       }),
-      invalidatesTags: [{ type: 'Appointment', id: 'LIST' }],
+      invalidatesTags: [
+        { type: 'Appointment', id: 'LIST' },
+        'PackageContract',
+      ],
     }),
     getAppointments: builder.query<
       Appointment[],

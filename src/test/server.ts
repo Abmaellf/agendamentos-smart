@@ -2,6 +2,10 @@ import { delay, http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 
 import type { PatientListItem } from '@/@types/patient'
+import type {
+  PackageContractDetail,
+  PackageContractSummary,
+} from '@/features/patients/api/package-contracts'
 
 import {
   adminSession,
@@ -54,6 +58,13 @@ interface ApiScenario {
   patientStatusUpdateErrorCode: string | null
   patientStatusUpdateRequests: { id: string; active: boolean }[]
   patientQueries: URLSearchParams[]
+  packageContracts: PackageContractSummary[]
+  packageContractDetails: Record<string, PackageContractDetail>
+  packageContractQueries: URLSearchParams[]
+  packageContractDetailQueries: string[]
+  packageContractListErrorStatus: number | null
+  packageContractDetailErrorStatus: number | null
+  packageContractDelayMs: number
   appointmentPatientQueries: URLSearchParams[]
   createdPatient: TestPatientListItem
   refreshRequests: number
@@ -107,6 +118,13 @@ function initialScenario(): ApiScenario {
     patientStatusUpdateErrorCode: null,
     patientStatusUpdateRequests: [],
     patientQueries: [],
+    packageContracts: [],
+    packageContractDetails: {},
+    packageContractQueries: [],
+    packageContractDetailQueries: [],
+    packageContractListErrorStatus: null,
+    packageContractDetailErrorStatus: null,
+    packageContractDelayMs: 0,
     appointmentPatientQueries: [],
     createdPatient,
     refreshRequests: 0,
@@ -313,6 +331,56 @@ const handlers = [
   http.get('http://localhost:8080/api/patients', ({ request }) =>
     appointmentPatientCatalogResponse(request),
   ),
+  http.get('http://localhost:8080/api/package-contracts', async ({ request }) => {
+    const query = new URL(request.url).searchParams
+    apiScenario.packageContractQueries.push(query)
+    if (apiScenario.packageContractDelayMs > 0) {
+      await delay(apiScenario.packageContractDelayMs)
+    }
+    if (apiScenario.packageContractListErrorStatus) {
+      return HttpResponse.json(
+        { code: 'PACKAGE_CONTRACT_LIST_FAILED' },
+        { status: apiScenario.packageContractListErrorStatus },
+      )
+    }
+    const page = Number(query.get('page') ?? 0)
+    const size = Number(query.get('size') ?? 5)
+    const filtered = apiScenario.packageContracts
+      .filter((contract) => contract.patientId === query.get('patientId'))
+      .sort(
+        (a, b) =>
+          b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id),
+      )
+    const totalPages = Math.ceil(filtered.length / size)
+    return HttpResponse.json({
+      content: filtered.slice(page * size, (page + 1) * size),
+      page,
+      size,
+      totalElements: filtered.length,
+      totalPages,
+      last: totalPages === 0 || page >= totalPages - 1,
+    })
+  }),
+  http.get('http://localhost:8080/api/package-contracts/:id', async ({ params }) => {
+    const id = String(params.id)
+    apiScenario.packageContractDetailQueries.push(id)
+    if (apiScenario.packageContractDelayMs > 0) {
+      await delay(apiScenario.packageContractDelayMs)
+    }
+    if (apiScenario.packageContractDetailErrorStatus) {
+      return HttpResponse.json(
+        { code: 'PACKAGE_CONTRACT_DETAIL_FAILED' },
+        { status: apiScenario.packageContractDetailErrorStatus },
+      )
+    }
+    const detail = apiScenario.packageContractDetails[id]
+    return detail
+      ? HttpResponse.json(detail)
+      : HttpResponse.json(
+          { code: 'TENANT_RESOURCE_NOT_FOUND' },
+          { status: 404 },
+        )
+  }),
   http.post('http://localhost:8080/patient/save', async ({ request }) => {
     const payload = (await request.json()) as Record<string, unknown>
     apiScenario.patientCreateRequests.push(payload)
@@ -600,6 +668,13 @@ const handlers = [
         updatedAt: '2026-08-13T16:00:00.000Z',
       }
       apiScenario.appointments[index] = updatedAppointment
+      for (const detail of Object.values(apiScenario.packageContractDetails)) {
+        detail.appointments = detail.appointments.map((appointment) =>
+          appointment.id === id
+            ? { ...appointment, status: updatedAppointment.status }
+            : appointment,
+        )
+      }
       return HttpResponse.json(updatedAppointment)
     },
   ),

@@ -1,4 +1,5 @@
 import { X } from 'lucide-react'
+import type { ReactNode } from 'react'
 
 import type { PatientListItem } from '@/@types/patient'
 import { Button } from '@/components/ui/button'
@@ -22,6 +23,7 @@ interface PatientDetailModalProps {
   isError?: boolean
   statusUpdating?: boolean
   canManage?: boolean
+  history?: ReactNode
   onOpenChange: (open: boolean) => void
   onEdit: (patient: PatientListItem, trigger: HTMLElement) => void
   onToggleStatus: (patient: PatientListItem) => void
@@ -51,6 +53,7 @@ export function PatientDetailModal({
   isError = false,
   statusUpdating = false,
   canManage = false,
+  history,
   onOpenChange,
   onEdit,
   onToggleStatus,
@@ -123,6 +126,8 @@ export function PatientDetailModal({
                 </dd>
               </div>
             </dl>
+
+            {history}
 
             <div className="flex flex-wrap gap-2 border-t pt-4">
               {canManage ? (

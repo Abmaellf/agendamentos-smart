@@ -10,6 +10,7 @@ export const baseApi = createApi({
     'Session',
     'Profile',
     'PatientCatalog',
+    'PackageContract',
     'UnitCatalog',
     'ServiceCatalog',
     'ProfessionalCatalog',
