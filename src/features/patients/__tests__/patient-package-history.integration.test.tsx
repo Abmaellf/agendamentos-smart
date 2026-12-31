@@ -39,6 +39,7 @@ function detail(item: PackageContractSummary): PackageContractDetail {
       { id: 'session-3', sequence: 3, date: '2027-01-09', time: '08:00:00', status: 'FALTA' },
       { id: 'session-4', sequence: 4, date: '2027-01-12', time: '08:00:00', status: 'REAGENDADO' },
       { id: 'session-5', sequence: 5, date: '2027-01-15', time: '08:00:00', status: 'ATENDENDO' },
+      { id: 'session-6', sequence: 6, date: '2027-01-16', time: '08:00:00', status: 'AGENDADO' },
     ],
   }
 }
@@ -80,12 +81,37 @@ describe('histórico de pacotes do paciente', () => {
     expect(within(sessionsDialog).getByText('Status: Falta')).toBeVisible()
     expect(within(sessionsDialog).getByText('Status: Reagendado')).toBeVisible()
     expect(within(sessionsDialog).getByText('Status: Em atendimento')).toBeVisible()
+    expect(within(sessionsDialog).getByText('Status: Aguardando atendimento')).toBeVisible()
+    expect(within(sessionsDialog).getAllByRole('listitem')).toHaveLength(6)
     expect(apiScenario.packageContractDetailQueries).toContain('contract-6')
 
-    await user.keyboard('{Escape}')
+    await user.click(within(sessionsDialog).getByRole('button', { name: 'Fechar atendimentos do pacote' }))
     await waitFor(() => expect(trigger).toHaveFocus())
     expect(within(patientDialog).getByText('Pacote contract-6')).toBeVisible()
   }, 15000)
+
+  it('não inventa atendimentos para igualar a quantidade contratada', async () => {
+    const user = userEvent.setup()
+    const item = { ...contract('short-list'), totalSessions: 4 }
+    apiScenario.packageContracts = [item]
+    apiScenario.packageContractDetails[item.id] = {
+      contract: item,
+      appointments: [{
+        id: 'only-session', sequence: 1, date: '2027-01-03', time: '08:00:00', status: 'AGENDADO',
+      }],
+    }
+    renderWithProviders(<Patient />, { route: '/paciente' })
+
+    await user.click(await screen.findByRole('button', { name: 'Detalhes de Ana Paciente' }))
+    const patientDialog = await screen.findByRole('dialog', { name: 'Ana Paciente' })
+    await user.click(await within(patientDialog).findByRole('button', {
+      name: 'Ver atendimentos do pacote Pacote short-list',
+    }))
+    const sessionsDialog = await screen.findByRole('dialog', { name: 'Atendimentos do pacote' })
+    expect(within(sessionsDialog).getByText('4 atendimento(s) contratado(s)')).toBeVisible()
+    expect(await within(sessionsDialog).findByText('Atendimento 1 · 03/01/2027 às 08:00')).toBeVisible()
+    expect(within(sessionsDialog).getAllByRole('listitem')).toHaveLength(1)
+  })
 
   it('mantém os campos editados e a página do histórico ao fechar atendimentos', async () => {
     const user = userEvent.setup()

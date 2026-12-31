@@ -1,28 +1,30 @@
 import type { PatientStatus } from '@/@types/patient'
 import { Badge } from '@/components/ui/badge'
+import { cn } from '@/lib/utils'
 import { CircleCheck, CirclePause } from 'lucide-react'
 
 interface PatientStatusBadgeProps {
-status?: PatientStatus | null
+  status?: PatientStatus | null
+  className?: string
 }
 
-export function PatientStatusBadge({ status }: PatientStatusBadgeProps) {
- switch (status) {
+export function PatientStatusBadge({ status, className }: PatientStatusBadgeProps) {
+  switch (status) {
     case 'ATIVO':
-    return (
-            <Badge className="border-emerald-200 bg-emerald-100 text-emerald-800">
-                <CircleCheck aria-hidden="true" />
-                Ativo
-            </Badge>
-    )
+      return (
+        <Badge className={cn('border-emerald-200 bg-emerald-100 text-emerald-800', className)}>
+          <CircleCheck aria-hidden="true" />
+          Ativo
+        </Badge>
+      )
     case 'INATIVO':
-    return (
-               <Badge className="border-slate-300 bg-slate-700 text-white">
-                   <CirclePause aria-hidden="true" />
-                  Inativo
-               </Badge>
-    )
+      return (
+        <Badge className={cn('border-slate-300 bg-slate-700 text-white', className)}>
+          <CirclePause aria-hidden="true" />
+          Inativo
+        </Badge>
+      )
     default:
-    return <span className="text-muted-foreground">—</span>
-    }
+      return <span className="text-muted-foreground">—</span>
+  }
 }

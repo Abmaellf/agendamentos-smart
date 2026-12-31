@@ -73,6 +73,14 @@ restrição visual não substitui a validação server-side.
 - falhas remotas preservam filtros, página e dados anteriores, sem simular
   sucesso.
 
+O modal de detalhe apresenta cabeçalho verde com nome do paciente, código,
+situação, data de cadastro e unidades vinculadas em grupos de leitura. O
+histórico de pacotes fica abaixo dos dados cadastrais e as ações no rodapé.
+`ADMIN` vê edição e ativação/inativação conforme a situação atual; `BASIC`
+dispõe somente da consulta e do fechamento. O cabeçalho mantém o fechamento
+acessível durante carregamento ou erro, e campos indisponíveis usam marcador
+textual sem dados fictícios.
+
 O cadastro existente continua em `POST /patient/save` e invalida a lista após
 sucesso. O backend é a autoridade final para todas as operações.
 
@@ -88,6 +96,12 @@ do pacote administrativo não alteram o snapshot exibido. O histórico trata
 carregamento, vazio e erro com nova tentativa. `BASIC` o consulta apenas no
 detalhe; a API valida clínica, paciente e unidade em todas as consultas.
 
+Cada contratação aparece em um card com ícone, descrição que pode quebrar linha,
+data, unidade, quantidade contratada e sua própria ação `Ver atendimentos`.
+Os controles `Anterior` e `Próxima` continuam baseados nos metadados remotos.
+No celular, conteúdo e ação se empilham para manter a leitura sem rolagem
+horizontal da página.
+
 `Ver atendimentos` abre um modal somente de leitura para o contrato selecionado.
 `GET /api/package-contracts/{id}` devolve `{ contract, appointments }`; cada
 atendimento contém `id`, `sequence`, `date`, `time` e `status` atual. A lista
@@ -97,6 +111,13 @@ reconhece `REAGENDADO` se a API passar a enviá-lo. O modal trata carregamento,
 erro, nova tentativa, Escape e retorno do foco ao botão acionador. Fechá-lo
 preserva a página do histórico e os campos em edição. Confirmação de novo
 pacote e mutações de status de atendimento invalidam o cache do histórico.
+
+O modal de atendimentos usa cabeçalho verde e identifica o snapshot da
+contratação e a quantidade contratada. Cada atendimento retornado ocupa uma
+linha com faixa e indicador próprios para `CANCELADO`, `AGENDADO`, `ATENDENDO`,
+`FINALIZADO`, `FALTA` ou `REAGENDADO`, além do rótulo textual. A quantidade
+contratada não é inferida do número de linhas. O modal permanece somente de
+leitura e oferece fechamento identificado em português.
 
 Os tipos e consultas do contrato ficam em `api/package-contracts.ts`. Os
 endpoints dependem da change correspondente na API irmã. O endpoint antigo
