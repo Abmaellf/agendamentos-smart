@@ -119,6 +119,22 @@ describe('feature de pacientes', () => {
     ).toBeVisible()
   })
 
+  it('mostra as ações corretas no detalhe e fecha por Escape', async () => {
+    const user = userEvent.setup()
+    renderWithProviders(<Patient />, { route: '/paciente' })
+
+    const detailsButton = await screen.findByRole('button', { name: 'Detalhes de Ana Paciente' })
+    await user.click(detailsButton)
+    const dialog = await screen.findByRole('dialog', { name: 'Ana Paciente' })
+    expect(within(dialog).getByText('Detalhes do paciente')).toBeVisible()
+    expect(within(dialog).getByRole('button', { name: 'Editar paciente' })).toBeVisible()
+    expect(within(dialog).getByRole('button', { name: 'Inativar paciente' })).toBeVisible()
+    expect(within(dialog).getByRole('button', { name: 'Fechar' })).toBeVisible()
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(detailsButton).toHaveFocus())
+  })
+
   it('usa os metadados da API para navegar entre páginas', async () => {
     apiScenario.catalogs.patients.push({
       ...createdPatient,
@@ -180,6 +196,11 @@ describe('feature de pacientes', () => {
     )
     expect(await screen.findByRole('button', { name: 'Ativar Ana Paciente' })).toBeVisible()
 
+    await user.click(screen.getByRole('button', { name: 'Detalhes de Ana Paciente' }))
+    const inactiveDialog = await screen.findByRole('dialog', { name: 'Ana Paciente' })
+    expect(within(inactiveDialog).getByRole('button', { name: 'Ativar paciente' })).toBeVisible()
+    await user.click(within(inactiveDialog).getByRole('button', { name: 'Fechar detalhe do paciente' }))
+
     await user.click(screen.getByRole('button', { name: 'Editar Ana Paciente' }))
     const dialog = await screen.findByRole('dialog', { name: 'Editar paciente' })
     const name = await within(dialog).findByRole('textbox', { name: 'Nome' })
@@ -225,5 +246,11 @@ describe('feature de pacientes', () => {
       screen.getByRole('combobox', { name: 'Unidade do paciente' }),
     )
     expect(screen.queryByRole('option', { name: 'Unidade Norte' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Detalhes de Ana Paciente' }))
+    const dialog = await screen.findByRole('dialog', { name: 'Ana Paciente' })
+    expect(within(dialog).getByRole('button', { name: 'Fechar' })).toBeVisible()
+    expect(within(dialog).queryByRole('button', { name: 'Editar paciente' })).not.toBeInTheDocument()
+    expect(within(dialog).queryByRole('button', { name: 'Inativar paciente' })).not.toBeInTheDocument()
   })
 })

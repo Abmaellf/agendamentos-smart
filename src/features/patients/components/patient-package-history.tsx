@@ -3,6 +3,7 @@ import type {
   PackageContractSummary,
 } from '../api/package-contracts'
 import { Button } from '@/components/ui/button'
+import { ChevronLeft, ChevronRight, Package } from 'lucide-react'
 
 interface PatientPackageHistoryProps {
   data?: PackageContractPage
@@ -31,8 +32,8 @@ export function PatientPackageHistory({
   onOpenContract,
 }: PatientPackageHistoryProps) {
   return (
-    <section className="space-y-3 border-t pt-4" aria-label="Pacotes contratados">
-      <h3 className="text-base font-semibold">Pacotes contratados</h3>
+    <section className="min-w-0 space-y-5 border-t border-emerald-200 pt-6" aria-label="Pacotes contratados">
+      <h3 className="text-2xl font-bold text-emerald-950">Pacotes contratados</h3>
 
       {isError ? (
         <div className="space-y-2" role="alert">
@@ -45,24 +46,27 @@ export function PatientPackageHistory({
         <p role="status">Carregando pacotes contratados...</p>
       ) : data?.content.length ? (
         <>
-          <ul className="space-y-2">
+          <ul className="space-y-4">
             {data.content.map((contract) => (
-              <li key={contract.id} className="rounded-md border p-3 text-sm">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="space-y-1">
-                    <p className="font-medium">
+              <li key={contract.id} className="min-w-0 rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 sm:p-5">
+                <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:items-start">
+                  <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-900" aria-hidden="true">
+                    <Package className="size-7" />
+                  </span>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <p className="break-words text-lg leading-snug font-bold text-slate-950">
                       {contract.description || 'Descrição indisponível'}
                     </p>
-                    <p className="text-muted-foreground">
+                    <p className="break-words text-sm text-slate-600">
                       Contratado em {dateLabel(contract.createdAt)} ·{' '}
                       {contract.unitName || 'Unidade indisponível'}
                     </p>
-                    <p>{contract.totalSessions} atendimento(s) contratado(s)</p>
+                    <p className="font-semibold text-slate-900">{contract.totalSessions} atendimento(s) contratado(s)</p>
                   </div>
                   <Button
                     type="button"
-                    size="sm"
                     variant="outline"
+                    className="min-h-11 shrink-0 border-emerald-700 px-4 text-emerald-950 hover:bg-emerald-100 hover:text-emerald-950 sm:self-start"
                     onClick={(event) =>
                       onOpenContract(contract, event.currentTarget)
                     }
@@ -74,12 +78,12 @@ export function PatientPackageHistory({
               </li>
             ))}
           </ul>
-          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600">
             <p>
               {data.totalElements} pacote(s) contratado(s) · Página{' '}
               {data.page + 1} de {data.totalPages}
             </p>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Button
                 type="button"
                 variant="outline"
@@ -88,6 +92,7 @@ export function PatientPackageHistory({
                 onClick={() => onPageChange(data.page - 1)}
                 aria-label="Página anterior dos pacotes"
               >
+                <ChevronLeft aria-hidden="true" />
                 Anterior
               </Button>
               <Button
@@ -99,6 +104,7 @@ export function PatientPackageHistory({
                 aria-label="Próxima página dos pacotes"
               >
                 Próxima
+                <ChevronRight aria-hidden="true" />
               </Button>
             </div>
           </div>
